@@ -32,7 +32,7 @@ export const VestingProgress = ({ position }) => {
       <div className="flex items-start justify-between mb-4">
         <div className="flex-1">
           <div className="flex items-center gap-2 mb-2">
-            <span className="text-lg font-semibold text-white">{formatCompactNumber(totalAmount)} VLRM</span>
+            <span className="text-lg font-semibold text-white">{formatCompactNumber(totalAmount)} $L4VA</span>
             {isActive && (
               <div className="px-2 py-0.5 bg-blue-500/10 border border-blue-500/30 rounded text-xs text-blue-400">
                 Active
