@@ -129,7 +129,7 @@ export const VaultTable = ({ vaults }) => {
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <span className="max-w-[260px] truncate font-medium text-white">{vault.name || 'No name'}</span>
-                        <ChainBadge chainType={vault.chainType} className="bg-steel-750 p-1" />
+                        <ChainBadge chainType={vault.chainType} showLabel className="rounded-full bg-steel-750" />
                         <VaultTypeBadge vault={vault} className="bg-steel-750" />
                       </div>
                       <div className="flex min-w-0 items-center gap-1.5 text-xs text-dark-100">

@@ -3,7 +3,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { useState } from 'react';
 import { useReadContract } from 'wagmi';
-import { Copy, ExternalLink } from 'lucide-react';
+import { erc20Abi, formatUnits } from 'viem';
+import { Copy } from 'lucide-react';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 
 import { InfoRow } from '@/components/ui/infoRow';
@@ -137,6 +138,14 @@ export const VaultSettings = ({ vault }) => {
     functionName: 'vaultToken',
     query: { enabled: isRobinhoodVault && !!vault?.contractAddress },
   });
+  // Expansions mint new VT, so read the live supply instead of the creation-time value.
+  const { data: evmTotalSupply } = useReadContract({
+    address: evmVaultTokenAddress,
+    abi: erc20Abi,
+    functionName: 'totalSupply',
+    query: { enabled: isRobinhoodVault && !!evmVaultTokenAddress },
+  });
+  const totalSupply = evmTotalSupply !== undefined ? Number(formatUnits(evmTotalSupply, 18)) : vault?.ftTokenSupply;
   const canCancelVaultByOwner = isOwner && vault?.canCancelVault;
   // Burn Vault is not supported on Robinhood (EVM) vaults.
   const canBurnVault = isOwner && vault?.vaultStatus === 'failed' && !isRobinhoodVault;
@@ -272,24 +281,11 @@ export const VaultSettings = ({ vault }) => {
                   copyable
                   label="Token Contract"
                   value={evmVaultTokenAddress}
-                  actions={
-                    <>
-                      <a
-                        href={getPolicyUrl(evmVaultTokenAddress, vault.chainType)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-gray-500 hover:text-white"
-                        aria-label="View on explorer"
-                        title="View on explorer"
-                      >
-                        <ExternalLink className="h-5 w-5" />
-                      </a>
-                      <AddTokenToWalletButton address={evmVaultTokenAddress} image={vault.vaultImage} />
-                    </>
-                  }
+                  href={getPolicyUrl(evmVaultTokenAddress, vault.chainType)}
+                  actions={<AddTokenToWalletButton address={evmVaultTokenAddress} image={vault.vaultImage} />}
                 />
               )}
-              <InfoRow {...tableRow} label="Total Supply" symbol={vault.vaultTokenTicker} value={vault.ftTokenSupply} />
+              <InfoRow {...tableRow} label="Total Supply" symbol={vault.vaultTokenTicker} value={totalSupply} />
             </InfoSection>
 
             <InfoSection title="Assets">
