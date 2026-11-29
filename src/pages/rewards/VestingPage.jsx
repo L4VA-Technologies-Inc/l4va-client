@@ -15,8 +15,6 @@ import {
   Hourglass,
 } from 'lucide-react';
 
-import { getDemoVestingSummary } from './vestingDemoData';
-
 import { useVestingSummary } from '@/hooks/useRewardsVesting';
 import { useRewardsWalletConnection } from '@/hooks/useRewardsWalletConnection';
 import { formatCompactNumber } from '@/utils/core.utils';
@@ -503,17 +501,12 @@ const HowItWorks = ({ defaultOpen = false }) => {
 // Page
 // ---------------------------------------------------------------------------
 
-const isDemo = () => import.meta.env.DEV && new URLSearchParams(window.location.search).has('demo');
-
 export const VestingPage = () => {
   const navigate = useNavigate();
-  const demo = isDemo();
   const { walletAddress, isWalletConnected, isRobinHood } = useRewardsWalletConnection();
   const [filter, setFilter] = useState('all');
 
-  const { data: liveSummary, isLoading: liveLoading } = useVestingSummary(demo ? '' : walletAddress);
-  const summary = demo ? getDemoVestingSummary() : liveSummary;
-  const isLoading = demo ? false : liveLoading;
+  const { data: summary, isLoading } = useVestingSummary(walletAddress);
 
   const positions = useMemo(
     () =>
@@ -556,16 +549,11 @@ export const VestingPage = () => {
           <h1 className="text-3xl font-bold text-white mb-1">Vesting</h1>
           <p className="text-steel-400">See what&apos;s unlocked, what you can claim, and when the rest arrives</p>
         </div>
-        {demo && (
-          <span className="px-2.5 py-1 rounded-full text-xs bg-orange-500/15 text-orange-300 ring-1 ring-orange-500/30">
-            Demo data (dev only)
-          </span>
-        )}
       </div>
     </div>
   );
 
-  if (!demo && !isWalletConnected) {
+  if (!isWalletConnected) {
     return (
       <div className="container mx-auto px-4 py-8">
         <div className="max-w-5xl mx-auto space-y-6">
