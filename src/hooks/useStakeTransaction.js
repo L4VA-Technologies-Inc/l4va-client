@@ -98,7 +98,7 @@ export const useStakeTransaction = () => {
           throw new Error('Wallet not connected');
         }
         if (!localStorage.getItem('jwt')) {
-          throw new Error('Please log in before staking');
+          throw new Error('Connect your wallet before staking');
         }
 
         const userAddress = await wallet.handler.getChangeAddressBech32();
@@ -131,7 +131,7 @@ export const useStakeTransaction = () => {
           throw new Error('Wallet not connected');
         }
         if (!localStorage.getItem('jwt')) {
-          throw new Error('Please log in before unstaking');
+          throw new Error('Connect your wallet before unstaking');
         }
 
         const userAddress = await wallet.handler.getChangeAddressBech32();
@@ -164,7 +164,7 @@ export const useStakeTransaction = () => {
           throw new Error('Wallet not connected');
         }
         if (!localStorage.getItem('jwt')) {
-          throw new Error('Please log in before harvesting');
+          throw new Error('Connect your wallet before harvesting');
         }
 
         const userAddress = await wallet.handler.getChangeAddressBech32();
@@ -197,7 +197,7 @@ export const useStakeTransaction = () => {
           throw new Error('Wallet not connected');
         }
         if (!localStorage.getItem('jwt')) {
-          throw new Error('Please log in before compounding');
+          throw new Error('Connect your wallet before compounding');
         }
 
         const userAddress = await wallet.handler.getChangeAddressBech32();

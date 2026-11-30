@@ -337,6 +337,7 @@ const PROPOSAL_STAGES = {
     color: 'bg-emerald-500/20 text-emerald-500',
   },
   ended: { label: 'Finished', timelineLabel: 'Voting ended', icon: CheckCircle, color: 'bg-blue-500/20 text-blue-500' },
+  rejected: { label: 'Rejected', timelineLabel: 'Voting ended', icon: XCircle, color: 'bg-rose-500/20 text-rose-500' },
 };
 
 /** Lifecycle stages and executed actions of a proposal, oldest first. */
@@ -442,7 +443,16 @@ const ProposalTimeline = ({ activity, vault }) => {
               ? 'The pot is reserved in the vault. Holders are paid automatically once payouts open.'
               : getSuccessMessage(activity.proposalType, activity.vault),
         }
-      : null;
+      : activity.stage === 'ended' && activity.status === 'rejected'
+        ? {
+            icon: XCircle,
+            tone: 'rose',
+            title: 'Result',
+            badge: 'Rejected',
+            plain: true,
+            text: 'The proposal did not meet the requirements to pass. Nothing was executed.',
+          }
+        : null;
   // While voting is open, show when it closes (as the termination card does).
   const votingEndsAt = activity.stage === 'started' && activity.endDate ? activity.endDate : null;
 
@@ -538,11 +548,11 @@ const ProposalTimeline = ({ activity, vault }) => {
                     outcome.tone === 'rose' ? 'bg-rose-400' : 'bg-emerald-400 animate-pulse'
                   )}
                 />
-                {outcome.tone === 'rose' ? 'Failed' : 'Executed'}
+                {outcome.badge || (outcome.tone === 'rose' ? 'Failed' : 'Executed')}
               </span>
             </div>
             {outcome.text &&
-              (outcome.tone === 'rose' ? (
+              (outcome.tone === 'rose' && !outcome.plain ? (
                 <p className="mt-2 rounded-md bg-steel-950/60 border border-steel-750 px-2 py-1.5 font-mono text-xs text-rose-300 break-words">
                   {outcome.text}
                 </p>
@@ -893,8 +903,12 @@ const ActivityCard = ({ activity, vault }) => {
         : activity.activityType;
   const config = ACTIVITY_TYPES[activityType] || ACTIVITY_TYPES.contribute;
   const Icon =
-    activity.activityType === 'proposal' ? PROPOSAL_STAGES[activity.stage]?.icon || config.icon : config.icon;
+    activity.activityType === 'proposal'
+      ? PROPOSAL_STAGES[activity.stage === 'ended' && activity.status === 'rejected' ? 'rejected' : activity.stage]
+          ?.icon || config.icon
+      : config.icon;
   const title = getActivityTitle(activity, currencyLabel);
+  const headerStage = activity.stage === 'ended' && activity.status === 'rejected' ? 'rejected' : activity.stage;
 
   const isTransaction = activity.activityType === 'transaction';
   const isProposal = activity.activityType === 'proposal';
@@ -987,7 +1001,7 @@ const ActivityCard = ({ activity, vault }) => {
       <div className="p-4">
         <div className="flex items-start gap-3">
           <div className="flex-shrink-0 w-10 h-10 rounded-2xl flex items-center justify-center bg-steel-850">
-            <Icon className={clsx('w-5 h-5', config.iconColor)} />
+            <Icon className={clsx('w-5 h-5', headerStage === 'rejected' ? 'text-rose-500' : config.iconColor)} />
           </div>
 
           <div className="flex-1 min-w-0">
@@ -995,14 +1009,14 @@ const ActivityCard = ({ activity, vault }) => {
               <div className="flex-1">
                 <div className="flex sm:flex-row flex-col sm:items-center items-start gap-2 mb-1">
                   <h3 className="text-lg font-bold text-white">{title}</h3>
-                  {isProposal && PROPOSAL_STAGES[activity.stage] && (
+                  {isProposal && PROPOSAL_STAGES[headerStage] && (
                     <span
                       className={clsx(
                         'text-xs font-medium uppercase px-2 py-0.5 rounded',
-                        PROPOSAL_STAGES[activity.stage].color
+                        PROPOSAL_STAGES[headerStage].color
                       )}
                     >
-                      {PROPOSAL_STAGES[activity.stage].label}
+                      {PROPOSAL_STAGES[headerStage].label}
                     </span>
                   )}
                   {isProposal && activity.actions?.length > 0 && (

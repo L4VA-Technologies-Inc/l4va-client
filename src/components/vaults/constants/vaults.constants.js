@@ -15,6 +15,7 @@ import {
   validateIndexBasket,
 } from '@/components/vaults/index/indexVault.utils';
 import { getNetwork } from '@/hooks/useNetwork';
+import { nameImpersonationReason, tickerImpersonationReason } from '@/utils/tickerImpersonation';
 
 export const MIN_SUPPLY = 1000000; // 10^6 VT
 export const MAX_SUPPLY = 1000000000000; // 10^12 VT
@@ -256,6 +257,10 @@ export const vaultSchema = yup.object({
     .string()
     .min(3, 'Vault name must be at least 3 characters')
     .max(50, 'Vault name must be less than 50 characters')
+    .test('name-impersonation', function (value) {
+      const reason = getNetwork() === 'robinhood' ? nameImpersonationReason(value) : null;
+      return reason ? this.createError({ message: reason }) : true;
+    })
     .required('Vault name is required'),
   type: yup.string().required('Type is required'),
   preset: yup.string().required('Preset is required'),
@@ -263,6 +268,10 @@ export const vaultSchema = yup.object({
   vaultTokenTicker: yup
     .string()
     .matches(/^[A-Za-z0-9]{1,9}$/, 'Ticker must be 1-9 letters or numbers')
+    .test('ticker-impersonation', function (value) {
+      const reason = getNetwork() === 'robinhood' ? tickerImpersonationReason(value) : null;
+      return reason ? this.createError({ message: reason }) : true;
+    })
     .nullable(),
   description: yup.string().max(500, 'Description must be less than 500 characters').optional(),
   tokenDescription: yup.string().max(300, 'Token description must be less than 300 characters').optional(),
@@ -626,6 +635,10 @@ export const editUpcomingVaultSchema = yup.object({
   vaultTokenTicker: yup
     .string()
     .matches(/^[A-Za-z0-9]{1,9}$/, 'Ticker must be 1-9 letters or numbers')
+    .test('ticker-impersonation', function (value) {
+      const reason = getNetwork() === 'robinhood' ? tickerImpersonationReason(value) : null;
+      return reason ? this.createError({ message: reason }) : true;
+    })
     .required('Ticker is required'),
   vaultImage: yup.string().required('Vault image is required'),
   ftTokenImg: yup.string().required('Token image is required'),
