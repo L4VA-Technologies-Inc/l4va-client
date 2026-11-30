@@ -4,6 +4,7 @@
 
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="description" content="L4VA lets you create, fund and govern tokenized vaults: RWA-backed ETF tokens on Robinhood Chain and Cardano." />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Russo+One&display=swap">
@@ -50,7 +51,9 @@
         link.as = "image";
         link.type = "image/webp";
         link.fetchPriority = "high";
-        link.href = "/assets/ai-bg-texture.webp";
+        link.href = window.matchMedia("(max-width: 767px)").matches
+          ? "/assets/ai-bg-texture-900.webp"
+          : "/assets/ai-bg-texture.webp";
 
         document.head.appendChild(link);
       })();

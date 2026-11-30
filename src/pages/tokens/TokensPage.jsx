@@ -1,10 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { Flame, ShieldCheck } from 'lucide-react';
 import clsx from 'clsx';
 import { useNavigate } from '@tanstack/react-router';
 
-import { TokenSwapModal } from '@/components/modals/TokenSwapModal';
-import { CardanoTokenSwapModal } from '@/components/modals/CardanoTokenSwapModal';
 import { LavaTabs } from '@/components/shared/LavaTabs';
 import { Pagination } from '@/components/shared/Pagination';
 import { useCurrency } from '@/hooks/useCurrency';
@@ -13,6 +11,14 @@ import { useCardanoMemecoins, useRobinhoodMemecoins, useRobinhoodRwas } from '@/
 import { formatTokenMoney, pickTokenAmount } from '@/utils/tokenMoney';
 import { formatLargeNumber } from '@/utils/core.utils';
 import { clickableProps } from '@/utils/a11y';
+
+// Swap widgets (DexHunter / Uniswap) load on the first Swap click, not with the page.
+const TokenSwapModal = lazy(() =>
+  import('@/components/modals/TokenSwapModal').then(m => ({ default: m.TokenSwapModal }))
+);
+const CardanoTokenSwapModal = lazy(() =>
+  import('@/components/modals/CardanoTokenSwapModal').then(m => ({ default: m.CardanoTokenSwapModal }))
+);
 
 const DEFAULT_TOKEN_IMAGE = '/favicon/favicon.ico';
 
@@ -572,10 +578,14 @@ export const TokensPage = () => {
         </table>
       </div>
 
-      {isRobinhood ? (
-        <TokenSwapModal token={swapToken} onClose={() => setSwapToken(null)} />
-      ) : (
-        <CardanoTokenSwapModal token={swapToken} onClose={() => setSwapToken(null)} />
+      {swapToken && (
+        <Suspense fallback={null}>
+          {isRobinhood ? (
+            <TokenSwapModal token={swapToken} onClose={() => setSwapToken(null)} />
+          ) : (
+            <CardanoTokenSwapModal token={swapToken} onClose={() => setSwapToken(null)} />
+          )}
+        </Suspense>
       )}
 
       {isLoading ? (
