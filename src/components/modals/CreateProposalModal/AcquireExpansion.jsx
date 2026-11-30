@@ -38,26 +38,44 @@ export default function AcquireExpansion({ onDataChange, error, vault }) {
   const [isUsdInput, setIsUsdInput] = useState(false);
   const usdMode = isUsdInput && ethUsd > 0;
   const [maxUsd, setMaxUsd] = useState('');
-  const [limitPriceUsd, setLimitPriceUsd] = useState('');
+  // Price can be typed as "VT per 1 ETH/USD" or, flipped, as "1 VT = X ETH/USD". limitPrice always holds VT per 1 native coin.
+  const [pricePerVt, setPricePerVt] = useState(true);
+  const [priceInput, setPriceInput] = useState('');
+  const priceDerived = usdMode || pricePerVt;
+  const toVtPerNative = (value, usd, perVt) => {
+    const v = parseFloat(value);
+    if (!(v > 0)) return '';
+    const rate = usd ? ethUsd : 1;
+    const out = perVt ? rate / v : v * rate;
+    return out > 0 && Number.isFinite(out) ? String(+out.toFixed(6)) : '';
+  };
+  const fromVtPerNative = (value, usd, perVt) => {
+    const p = parseFloat(value);
+    if (!(p > 0)) return '';
+    const rate = usd ? ethUsd : 1;
+    return String(+(perVt ? rate / p : p / rate).toPrecision(6));
+  };
 
   const onMaxUsdChange = value => {
     setMaxUsd(value);
     const usd = parseFloat(value);
     setMaxAda(usd > 0 ? String(Math.floor((usd / ethUsd) * 1e6) / 1e6 || '') : '');
   };
-  const onLimitPriceUsdChange = value => {
-    setLimitPriceUsd(value);
-    const vtPerUsd = parseFloat(value);
-    setLimitPrice(vtPerUsd > 0 ? String(+(vtPerUsd * ethUsd).toFixed(6)) : '');
+  const onPriceInputChange = value => {
+    setPriceInput(value);
+    setLimitPrice(toVtPerNative(value, usdMode, pricePerVt));
   };
   const toggleUsdInput = () => {
     if (!usdMode) {
       const eth = parseFloat(maxAda);
-      const price = parseFloat(limitPrice);
       setMaxUsd(eth > 0 ? (eth * ethUsd).toFixed(2) : '');
-      setLimitPriceUsd(price > 0 ? String(+(price / ethUsd).toFixed(6)) : '');
     }
+    setPriceInput(fromVtPerNative(limitPrice, !usdMode, pricePerVt));
     setIsUsdInput(!usdMode);
+  };
+  const togglePriceDirection = () => {
+    setPriceInput(fromVtPerNative(limitPrice, usdMode, !pricePerVt));
+    setPricePerVt(!pricePerVt);
   };
   const inputLabel = usdMode ? 'USD' : currencyLabel;
   const unitSwitch =
@@ -264,29 +282,39 @@ export default function AcquireExpansion({ onDataChange, error, vault }) {
 
         {/* Price Type */}
         <div>
-          <label className="block text-sm font-medium text-gray-300 mb-2">VT Price per {inputLabel}*</label>
+          <label className="block text-sm font-medium text-gray-300 mb-2">VT Price*</label>
           <LavaSteelSelect options={priceTypeOptions} value={priceType} onChange={setPriceType} />
 
           {priceType === 'limit' && (
             <div className="mt-3">
-              <label className="flex items-center gap-1.5 text-sm font-medium text-gray-300 mb-2">
-                {priceLabel} (VT per 1 {inputLabel})
-                <HoverHelp
-                  hint={`Fixed amount of vault tokens contributors will receive per 1 ${currencyLabel} (max: 1,000,000 VT).${usdRateNote}${
-                    isEvmVault
-                      ? ' On Robinhood, contributors receive these tokens 24 hours after the expansion closes (safety review), and one expansion can issue only a limited share of the token supply, fixed when the vault was created.'
-                      : ''
-                  }`}
-                />
-              </label>
+              <div className="flex items-center justify-between mb-2">
+                <label className="flex items-center gap-1.5 text-sm font-medium text-gray-300">
+                  {priceLabel} ({pricePerVt ? `${inputLabel} per 1 VT` : `VT per 1 ${inputLabel}`})
+                  <HoverHelp
+                    hint={`Fixed amount of vault tokens contributors will receive per 1 ${currencyLabel} (max: 1,000,000 VT).${usdRateNote}${
+                      isEvmVault
+                        ? ' On Robinhood, contributors receive these tokens 24 hours after the expansion closes (safety review), and one expansion can issue only a limited share of the token supply, fixed when the vault was created.'
+                        : ''
+                    }`}
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={togglePriceDirection}
+                  title="Flip price direction"
+                  className="flex items-center gap-1 rounded-md border border-steel-750 bg-steel-800 px-2 py-0.5 text-xs text-gray-300 hover:text-white"
+                >
+                  ⇄ {pricePerVt ? `VT per 1 ${inputLabel}` : `${inputLabel} per 1 VT`}
+                </button>
+              </div>
               <LavaSteelInput
                 type="number"
-                step={usdMode ? 'any' : Math.pow(10, 6 - (vault?.ftTokenDecimals || 6))}
-                min={usdMode ? 0 : Math.pow(10, 6 - (vault?.ftTokenDecimals || 6))}
-                max={usdMode ? undefined : '1000000'}
-                value={usdMode ? limitPriceUsd : limitPrice}
+                step={priceDerived ? 'any' : Math.pow(10, 6 - (vault?.ftTokenDecimals || 6))}
+                min={priceDerived ? 0 : Math.pow(10, 6 - (vault?.ftTokenDecimals || 6))}
+                max={priceDerived ? undefined : '1000000'}
+                value={priceDerived ? priceInput : limitPrice}
                 onChange={value => {
-                  if (usdMode) return onLimitPriceUsdChange(value);
+                  if (priceDerived) return onPriceInputChange(value);
                   const numValue = parseFloat(value);
                   if (numValue > 1000000) {
                     setLimitPrice('1000000');
@@ -294,7 +322,7 @@ export default function AcquireExpansion({ onDataChange, error, vault }) {
                     setLimitPrice(value);
                   }
                 }}
-                placeholder={`Enter VT per 1 ${inputLabel}`}
+                placeholder={pricePerVt ? `Enter price of 1 VT in ${inputLabel}` : `Enter VT per 1 ${inputLabel}`}
                 error={error && !limitPrice}
                 endAdornment={unitSwitch}
               />
@@ -332,6 +360,11 @@ export default function AcquireExpansion({ onDataChange, error, vault }) {
                   return (
                     <div className="mt-2 p-3 bg-steel-800 rounded">
                       <p className="text-xs text-gray-400">Example calculation:</p>
+                      <p className="text-sm text-primary font-mono mt-1">
+                        1 VT = {+(1 / limitPriceNum).toPrecision(6)} {currencyLabel}
+                        {ethUsd > 0 &&
+                          ` ≈ $${(ethUsd / limitPriceNum).toLocaleString('en', { maximumSignificantDigits: 6 })}`}
+                      </p>
                       <p className="text-sm text-primary font-mono mt-1">
                         {exampleContributionAmount} {currencyLabel} ={' '}
                         {(limitPriceNum * exampleContributionAmount).toLocaleString()} VT
