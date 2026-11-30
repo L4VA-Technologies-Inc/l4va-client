@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router';
 
 import { useNetwork } from '@/hooks/useNetwork';
 
-export const AboutUs = () => {
+const AboutUs = () => {
   const { isRobinHood } = useNetwork();
   const chainName = isRobinHood ? 'Robinhood' : 'Cardano';
 

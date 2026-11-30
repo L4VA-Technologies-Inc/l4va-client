@@ -25,11 +25,6 @@ Sentry.init({
   profilesSampleRate: 1.0,
 
   integrations: [
-    Sentry.replayIntegration({
-      maskAllText: false,
-      blockAllMedia: false,
-      maskAllInputs: true,
-    }),
     Sentry.browserTracingIntegration({
       traceFetch: true,
       traceXHR: true,
@@ -83,6 +78,16 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+// Session replay is ~120 KB; load it from the Sentry CDN once the page has loaded so it stays off the critical path.
+const loadReplay = () =>
+  Sentry.lazyLoadIntegration('replayIntegration')
+    .then(replayIntegration =>
+      Sentry.addIntegration(replayIntegration({ maskAllText: false, blockAllMedia: false, maskAllInputs: true }))
+    )
+    .catch(() => {});
+if (document.readyState === 'complete') loadReplay();
+else window.addEventListener('load', loadReplay, { once: true });
 
 // Easter egg: L4VA logo
 console.log(

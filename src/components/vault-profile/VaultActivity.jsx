@@ -565,7 +565,7 @@ const LockStat = ({ label, value, hint }) => (
 );
 
 /** What the lock settled: valuation, the VT split and where the raised native went. */
-const LockSummary = ({ summary, vault }) => {
+const LockSummary = ({ summary }) => {
   const vt = summary.vtTicker || 'VT';
   const native = summary.nativeSymbol;
   const fmtVt = raw => formatTokenAmount(raw, summary.vtDecimals);
@@ -649,16 +649,6 @@ const LockSummary = ({ summary, vault }) => {
             <LockStat label="Paired into LP" value={hasLp ? `${fmtNative(summary.lpNative)} ${native}` : 'No LP'} />
           </div>
         </div>
-      )}
-
-      {summary.txHash && (
-        <button
-          onClick={() => window.open(getTransactionUrl(summary.txHash, vault?.chainType), '_blank')}
-          className="self-start inline-flex items-center gap-1 px-2 py-1 rounded-md bg-steel-850 border border-steel-750 hover:border-orange-500/50 text-xs text-dark-100 hover:text-orange-500 transition-all cursor-pointer"
-        >
-          <ExternalLink className="w-3.5 h-3.5" />
-          View lock transaction
-        </button>
       )}
     </div>
   );
@@ -1034,6 +1024,17 @@ const ActivityCard = ({ activity, vault }) => {
                     </span>
                   </button>
                 )}
+                {!(isTransaction && activity.tx_hash) && lockSummary?.txHash && (
+                  <button
+                    onClick={() => window.open(getTransactionUrl(lockSummary.txHash, vault?.chainType), '_blank')}
+                    className="flex-shrink-0 inline-flex items-center gap-1 p-1.5 rounded-lg bg-steel-850 hover:bg-steel-750 border border-steel-750 hover:border-orange-500/50 transition-all cursor-pointer group"
+                  >
+                    <ExternalLink className="w-4 h-4 text-dark-100 group-hover:text-orange-500 transition-colors" />
+                    <span className="text-xs text-white font-medium group-hover:text-orange-500 transition-colors hidden sm:block">
+                      Show in Explorer
+                    </span>
+                  </button>
+                )}
                 {(isProposal || isRebalance) && activity.proposalId && (
                   <button
                     onClick={handleProposalClick}
@@ -1065,7 +1066,7 @@ const ActivityCard = ({ activity, vault }) => {
             {expanded && (
               <div className="mt-3 pt-3 border-t border-steel-750">
                 {lockSummary ? (
-                  <LockSummary summary={lockSummary} vault={vault} />
+                  <LockSummary summary={lockSummary} />
                 ) : isFailedPhase ? (
                   <FailureTimeline activity={activity} vault={vault} />
                 ) : isCancelledExpansion ? (
@@ -1084,7 +1085,7 @@ const ActivityCard = ({ activity, vault }) => {
                         ))}
                       </div>
                     )}
-                    <div className="flex flex-col gap-2">
+                    <div className="flex flex-col gap-2 max-h-[360px] overflow-y-auto pr-1">
                       {(activity.legs || []).map(leg => (
                         <div
                           key={leg.index}

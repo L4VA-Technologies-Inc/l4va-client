@@ -20,7 +20,7 @@ import { useAuth } from '@/lib/auth/auth';
 import { useModalControls } from '@/lib/modals/modal.context';
 import { useVaultFlows } from '@/hooks/useVaultFlows';
 
-export const HowItWorks = () => {
+const HowItWorks = () => {
   const { isRobinHood } = useNetwork();
   const { isAuthenticated } = useAuth();
   const { openModal } = useModalControls();

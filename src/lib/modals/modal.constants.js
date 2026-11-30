@@ -1,148 +1,105 @@
-import { LoginModal } from '@/components/modals/LoginModal';
-import { AcquireModal } from '@/components/modals/AcquireModal';
-import { ProposalConfirmationModal } from '@/components/modals/ProposalConfirmationModal';
-import { CreateProposalModal } from '@/components/modals/CreateProposalModal/CreateProposalModal';
-import { ContributeModal } from '@/components/modals/ContributeModal.jsx';
-import { ProfileModal } from '@/components/modals/ProfileModal';
-import { VaultFiltersModal } from '@/components/modals/VaultFiltersModal';
-import { ChartModal } from '@/components/modals/ChartModal';
-import { BannerModal } from '@/components/modals/BannerModal.jsx';
-import { EmailModal } from '@/components/modals/EmailModal.jsx';
-import { SupportModal } from '@/components/modals/SupportModal.jsx';
-import { MainNetModal } from '@/components/modals/MainNetModal.jsx';
-import { NftModal } from '@/components/modals/NftModal.jsx';
-import { TransactionFilterModal } from '@/components/modals/TransactionsFilterModal.jsx';
-import { MarketFiltersModal } from '@/components/modals/MarketFiltersModal.jsx';
-import { SavePresetModal } from '@/components/modals/SavePresetModal.jsx';
-import { ChangePresetWarningModal } from '@/components/modals/ChangePresetWarningModal.jsx';
-import { DeletePresetConfirmModal } from '@/components/modals/DeletePresetConfirmModal.jsx';
-import { DeleteDraftConfirmModal } from '@/components/modals/DeleteDraftConfirmModal.jsx';
-import { DeleteWhitelistConfirmModal } from '@/components/modals/DeleteWhitelistConfirmModal.jsx';
-import { DeleteProposalConfirmModal } from '@/components/modals/DeleteProposalConfirmModal.jsx';
-import { VoteConfirmModal } from '@/components/modals/VoteConfirmModal.jsx';
-import { RewardsInfoModal } from '@/components/modals/RewardsInfoModal.jsx';
-import { StakingConfirmModal } from '@/components/modals/StakingConfirmModal';
-import { EditUpcomingVaultModal } from '@/components/modals/EditUpcomingVaultModal';
-import { AiAssetWhitelistModal } from '@/components/modals/AiAssetWhitelistModal';
-import { AiIndexBasketModal } from '@/components/modals/AiIndexBasketModal';
-import { AiSocialLinksModal } from '@/components/modals/AiSocialLinksModal';
-import { AiWalletWhitelistModal } from '@/components/modals/AiWalletWhitelistModal';
+import { lazy } from 'react';
+
+// Modals load on first open, so their dependencies (swap widget, charts, wallet UI) stay out of the entry bundle.
+const lazyNamed = (load, name) => lazy(() => load().then(m => ({ default: m[name] })));
 
 export const MODAL_ENTRIES = [
-  {
-    name: 'LoginModal',
-    Component: LoginModal,
-  },
-  {
-    name: 'ProfileModal',
-    Component: ProfileModal,
-  },
-  {
-    name: 'AcquireModal',
-    Component: AcquireModal,
-  },
+  { name: 'LoginModal', Component: lazyNamed(() => import('@/components/modals/LoginModal'), 'LoginModal') },
+  { name: 'AcquireModal', Component: lazyNamed(() => import('@/components/modals/AcquireModal'), 'AcquireModal') },
   {
     name: 'ProposalConfirmationModal',
-    Component: ProposalConfirmationModal,
+    Component: lazyNamed(() => import('@/components/modals/ProposalConfirmationModal'), 'ProposalConfirmationModal'),
   },
   {
     name: 'CreateProposalModal',
-    Component: CreateProposalModal,
+    Component: lazyNamed(
+      () => import('@/components/modals/CreateProposalModal/CreateProposalModal'),
+      'CreateProposalModal'
+    ),
   },
   {
     name: 'ContributeModal',
-    Component: ContributeModal,
+    Component: lazyNamed(() => import('@/components/modals/ContributeModal.jsx'), 'ContributeModal'),
   },
+  { name: 'ProfileModal', Component: lazyNamed(() => import('@/components/modals/ProfileModal'), 'ProfileModal') },
   {
     name: 'VaultFiltersModal',
-    Component: VaultFiltersModal,
+    Component: lazyNamed(() => import('@/components/modals/VaultFiltersModal'), 'VaultFiltersModal'),
   },
-  {
-    name: 'ChartModal',
-    Component: ChartModal,
-  },
-  {
-    name: 'BannerModal',
-    Component: BannerModal,
-  },
-  {
-    name: 'EmailModal',
-    Component: EmailModal,
-  },
-  {
-    name: 'SupportModal',
-    Component: SupportModal,
-  },
-  {
-    name: 'MainNetModal',
-    Component: MainNetModal,
-  },
-  {
-    name: 'NftModal',
-    Component: NftModal,
-  },
+  { name: 'ChartModal', Component: lazyNamed(() => import('@/components/modals/ChartModal'), 'ChartModal') },
+  { name: 'BannerModal', Component: lazyNamed(() => import('@/components/modals/BannerModal.jsx'), 'BannerModal') },
+  { name: 'EmailModal', Component: lazyNamed(() => import('@/components/modals/EmailModal.jsx'), 'EmailModal') },
+  { name: 'SupportModal', Component: lazyNamed(() => import('@/components/modals/SupportModal.jsx'), 'SupportModal') },
+  { name: 'MainNetModal', Component: lazyNamed(() => import('@/components/modals/MainNetModal.jsx'), 'MainNetModal') },
+  { name: 'NftModal', Component: lazyNamed(() => import('@/components/modals/NftModal.jsx'), 'NftModal') },
   {
     name: 'TransactionFilterModal',
-    Component: TransactionFilterModal,
+    Component: lazyNamed(() => import('@/components/modals/TransactionsFilterModal.jsx'), 'TransactionFilterModal'),
   },
   {
     name: 'MarketFiltersModal',
-    Component: MarketFiltersModal,
+    Component: lazyNamed(() => import('@/components/modals/MarketFiltersModal.jsx'), 'MarketFiltersModal'),
   },
   {
     name: 'SavePresetModal',
-    Component: SavePresetModal,
+    Component: lazyNamed(() => import('@/components/modals/SavePresetModal.jsx'), 'SavePresetModal'),
   },
   {
     name: 'ChangePresetWarningModal',
-    Component: ChangePresetWarningModal,
+    Component: lazyNamed(() => import('@/components/modals/ChangePresetWarningModal.jsx'), 'ChangePresetWarningModal'),
   },
   {
     name: 'DeletePresetConfirmModal',
-    Component: DeletePresetConfirmModal,
+    Component: lazyNamed(() => import('@/components/modals/DeletePresetConfirmModal.jsx'), 'DeletePresetConfirmModal'),
   },
   {
     name: 'DeleteDraftConfirmModal',
-    Component: DeleteDraftConfirmModal,
+    Component: lazyNamed(() => import('@/components/modals/DeleteDraftConfirmModal.jsx'), 'DeleteDraftConfirmModal'),
   },
   {
     name: 'DeleteWhitelistConfirmModal',
-    Component: DeleteWhitelistConfirmModal,
+    Component: lazyNamed(
+      () => import('@/components/modals/DeleteWhitelistConfirmModal.jsx'),
+      'DeleteWhitelistConfirmModal'
+    ),
   },
   {
     name: 'DeleteProposalConfirmModal',
-    Component: DeleteProposalConfirmModal,
+    Component: lazyNamed(
+      () => import('@/components/modals/DeleteProposalConfirmModal.jsx'),
+      'DeleteProposalConfirmModal'
+    ),
   },
   {
     name: 'VoteConfirmModal',
-    Component: VoteConfirmModal,
+    Component: lazyNamed(() => import('@/components/modals/VoteConfirmModal.jsx'), 'VoteConfirmModal'),
   },
   {
     name: 'RewardsInfoModal',
-    Component: RewardsInfoModal,
+    Component: lazyNamed(() => import('@/components/modals/RewardsInfoModal.jsx'), 'RewardsInfoModal'),
   },
   {
     name: 'StakingConfirmModal',
-    Component: StakingConfirmModal,
+    Component: lazyNamed(() => import('@/components/modals/StakingConfirmModal'), 'StakingConfirmModal'),
   },
   {
     name: 'EditUpcomingVaultModal',
-    Component: EditUpcomingVaultModal,
+    Component: lazyNamed(() => import('@/components/modals/EditUpcomingVaultModal'), 'EditUpcomingVaultModal'),
   },
   {
     name: 'AiAssetWhitelistModal',
-    Component: AiAssetWhitelistModal,
+    Component: lazyNamed(() => import('@/components/modals/AiAssetWhitelistModal'), 'AiAssetWhitelistModal'),
   },
   {
     name: 'AiIndexBasketModal',
-    Component: AiIndexBasketModal,
-  },
-  {
-    name: 'AiWalletWhitelistModal',
-    Component: AiWalletWhitelistModal,
+    Component: lazyNamed(() => import('@/components/modals/AiIndexBasketModal'), 'AiIndexBasketModal'),
   },
   {
     name: 'AiSocialLinksModal',
-    Component: AiSocialLinksModal,
+    Component: lazyNamed(() => import('@/components/modals/AiSocialLinksModal'), 'AiSocialLinksModal'),
+  },
+  {
+    name: 'AiWalletWhitelistModal',
+    Component: lazyNamed(() => import('@/components/modals/AiWalletWhitelistModal'), 'AiWalletWhitelistModal'),
   },
 ];
