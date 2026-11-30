@@ -99,7 +99,9 @@ function PilotVaultPage() {
     );
   }
 
-  const closed = (vault?.marketSession ?? '').toLowerCase() === 'closed';
+  // Missing session = unknown: the contract refuses it too.
+  const session = (vault?.marketSession ?? '').toLowerCase();
+  const closed = !!vault && (!session || session === 'closed');
   const unavailable = !vault || vault.state?.paused || closed;
   const busy = status !== 'idle';
   const onDone = r => {
