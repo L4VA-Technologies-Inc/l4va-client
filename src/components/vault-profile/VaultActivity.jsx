@@ -39,6 +39,7 @@ import {
   TerminationActivityCard,
 } from '@/components/vault-profile/TerminationActivityCard';
 import { scrollBehavior } from '@/utils/a11y';
+import { TimelineNode } from '@/components/vault-profile/TimelineNode';
 
 const ACTIVITY_TYPES = {
   'create-vault': {
@@ -355,30 +356,7 @@ const getProposalActionTxHashes = action =>
     ? (action.legs || []).map(leg => leg.txHash).filter(Boolean)
     : [action.tx_hash].filter(Boolean);
 
-const TIMELINE_TONES = {
-  orange: 'bg-orange-500/15 text-orange-500 ring-orange-500/30',
-  emerald: 'bg-emerald-500/15 text-emerald-500 ring-emerald-500/30',
-  blue: 'bg-blue-500/15 text-blue-500 ring-blue-500/30',
-  rose: 'bg-rose-500/15 text-rose-500 ring-rose-500/30',
-};
-
 const STAGE_TONES = { created: 'orange', started: 'emerald', ended: 'blue' };
-
-/** One node on the proposal timeline: a ringed icon on the rail, content to its right. */
-const TimelineNode = ({ icon: NodeIcon, tone, isLast, children }) => (
-  <div className="relative flex gap-3">
-    {!isLast && <span className="absolute left-4 top-9 bottom-0 w-px -translate-x-1/2 bg-steel-750" />}
-    <div
-      className={clsx(
-        'relative z-10 flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center ring-1',
-        TIMELINE_TONES[tone]
-      )}
-    >
-      <NodeIcon className="w-4 h-4" />
-    </div>
-    <div className={clsx('flex-1 min-w-0', isLast ? 'pb-0' : 'pb-5')}>{children}</div>
-  </div>
-);
 
 const NATIVE_ASSET = '0x0000000000000000000000000000000000000000';
 
@@ -1017,11 +995,6 @@ const ActivityCard = ({ activity, vault }) => {
                       )}
                     >
                       {PROPOSAL_STAGES[headerStage].label}
-                    </span>
-                  )}
-                  {isProposal && activity.actions?.length > 0 && (
-                    <span className="text-xs text-dark-100">
-                      {activity.actions.length} {activity.actions.length === 1 ? 'action' : 'actions'} executed
                     </span>
                   )}
                   {(isFailedPhase || isCancelledExpansion) && activity.actions?.length > 0 && (

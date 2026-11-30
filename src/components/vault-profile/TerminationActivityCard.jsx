@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import clsx from 'clsx';
 import {
-  AlertTriangle,
   Calendar,
   CheckCircle,
   ChevronUp,
@@ -18,6 +17,8 @@ import {
   Vote,
   XCircle,
 } from 'lucide-react';
+
+import { ProposalTypeBadge } from './ProposalInfo/ProposalTypeBadge';
 
 import { formatDateTime } from '@/utils/core.utils';
 import { getTransactionUrl } from '@/utils/explorer.utils';
@@ -122,6 +123,33 @@ const TimelineStep = ({ step, isLast, chainType }) => {
   );
 };
 
+/** The termination wind-down timeline, shared by the Activity card and the proposal page. */
+export const TerminationTimeline = ({ activity, chainType, heading = 'Timeline' }) => {
+  const outcome = OUTCOMES[activity.status];
+  return (
+    <div>
+      <p className="text-xs font-medium uppercase tracking-wider text-dark-100 mb-3">{heading}</p>
+      {activity.steps.map((step, i) => (
+        <TimelineStep
+          key={`${step.key}-${i}`}
+          step={step}
+          chainType={chainType}
+          isLast={i === activity.steps.length - 1 && !outcome}
+        />
+      ))}
+      {outcome && (
+        <TimelineStep
+          step={{ key: 'outcome', status: activity.status === 'rejected' ? 'failed' : 'done', note: outcome }}
+          isLast
+        />
+      )}
+    </div>
+  );
+};
+
+/** Header icon for a termination: the same tile as the proposal type badge everywhere else. */
+export const TerminationIcon = () => <ProposalTypeBadge type="termination" compact />;
+
 const ProposalBox = ({ activity }) => {
   const { proposal, redemption } = activity;
   const isEvm = activity.chain === 'evm';
@@ -162,23 +190,12 @@ export const TerminationActivityCard = ({ activity, vault }) => {
   const router = useRouter();
   const [expanded, setExpanded] = useState(false);
   const badge = STATUS_BADGES[activity.status] || STATUS_BADGES.in_progress;
-  const txCount = activity.steps.filter(step => step.txHash).length;
-  const outcome = OUTCOMES[activity.status];
-  const HeaderIcon = activity.status === 'completed' ? Flame : activity.status === 'voting' ? Vote : AlertTriangle;
-  const iconColor =
-    activity.status === 'completed'
-      ? 'text-emerald-500'
-      : activity.status === 'failed'
-        ? 'text-rose-500'
-        : 'text-orange-500';
 
   return (
     <div className="relative overflow-hidden rounded-2xl border border-steel-750 bg-steel-950 transition-all duration-200 hover:border-steel-700">
       <div className="p-4">
         <div className="flex items-start gap-3">
-          <div className="flex-shrink-0 w-10 h-10 rounded-2xl flex items-center justify-center bg-steel-850">
-            <HeaderIcon className={clsx('w-5 h-5', iconColor)} />
-          </div>
+          <TerminationIcon />
           <div className="flex-1 min-w-0">
             <div className="flex items-start justify-between gap-3">
               <div className="flex-1 min-w-0">
@@ -187,11 +204,6 @@ export const TerminationActivityCard = ({ activity, vault }) => {
                   <span className={clsx('text-xs font-medium uppercase px-2 py-0.5 rounded', badge.color)}>
                     {badge.label}
                   </span>
-                  {txCount > 0 && (
-                    <span className="text-xs text-dark-100">
-                      {txCount} {txCount === 1 ? 'transaction' : 'transactions'}
-                    </span>
-                  )}
                 </div>
                 <div className="flex items-center gap-2 text-sm text-dark-100">
                   <Calendar className="w-3.5 h-3.5" />
@@ -235,21 +247,7 @@ export const TerminationActivityCard = ({ activity, vault }) => {
 
             {expanded && (
               <div className="mt-3 pt-3 border-t border-steel-750">
-                <p className="text-xs font-medium uppercase tracking-wider text-dark-100 mb-3">Timeline</p>
-                {activity.steps.map((step, i) => (
-                  <TimelineStep
-                    key={`${step.key}-${i}`}
-                    step={step}
-                    chainType={vault?.chainType}
-                    isLast={i === activity.steps.length - 1 && !outcome}
-                  />
-                ))}
-                {outcome && (
-                  <TimelineStep
-                    step={{ key: 'outcome', status: activity.status === 'rejected' ? 'failed' : 'done', note: outcome }}
-                    isLast
-                  />
-                )}
+                <TerminationTimeline activity={activity} chainType={vault?.chainType} />
               </div>
             )}
           </div>
