@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 
+import { PilotGovernance } from '@/components/pilot/PilotGovernance';
 import { Spinner } from '@/components/Spinner';
 import {
   USDCX_DECIMALS,
@@ -180,6 +181,8 @@ function PilotVaultPage() {
               Last transaction <ExternalLink size={14} />
             </a>
           )}
+
+          <PilotGovernance />
 
           <p className="mt-10 text-xs text-dark-100">
             Fee {Number(vault.state.feeBps) / 100}% on each buy and redeem. Prices update every few seconds; the final

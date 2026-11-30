@@ -22,6 +22,18 @@ export class PilotApiProvider {
     return axiosInstance.post(`${BASE}/vault/redeem`, { address, amount });
   }
 
+  static getStrategy() {
+    return axiosInstance.get(`${BASE}/strategy`);
+  }
+
+  static getProposals() {
+    return axiosInstance.get(`${BASE}/proposals`);
+  }
+
+  static vote(id, support) {
+    return axiosInstance.post(`${BASE}/proposals/${id}/vote`, { support });
+  }
+
   static submit({ txCbor, witness }) {
     return axiosInstance.post(`${BASE}/vault/submit`, { txCbor, witness });
   }
