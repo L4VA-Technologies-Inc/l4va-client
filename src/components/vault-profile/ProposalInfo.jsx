@@ -1,4 +1,4 @@
-import { CheckCircle, XCircle, Ellipsis, AlertCircle, Download, Copy, Clock } from 'lucide-react';
+import { CheckCircle, XCircle, Ellipsis, Download, Copy, Clock } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useWallet } from '@ada-anvil/weld/react';
 import { useRouter } from '@tanstack/react-router';
@@ -17,6 +17,9 @@ import { AssetsList } from './ProposalInfo/AssetsList';
 import { VoteButton } from './ProposalInfo/VoteButton';
 import { VoteStateBanner } from './ProposalInfo/VoteStateBanner';
 import { VoteResultBar } from './ProposalInfo/VoteResultBar';
+import { ProposalTypeBadge } from './ProposalInfo/ProposalTypeBadge';
+import { ProposalStatusTimeline } from './ProposalInfo/ProposalStatusTimeline';
+import { TerminationTimeline } from './TerminationActivityCard';
 import { ProposalEndDate } from './ProposalEndDate';
 import { VaultSkeleton } from './VaultSkeleton';
 
@@ -30,6 +33,7 @@ import {
   useGovernanceFees,
   useGovernanceProposal,
   useVoteOnProposal,
+  useVaultActivity,
 } from '@/services/api/queries.js';
 import { useAuth } from '@/lib/auth/auth';
 import { useModalControls } from '@/lib/modals/modal.context';
@@ -133,6 +137,19 @@ export const ProposalInfo = ({ proposalId }) => {
   const { data: response, refetch } = useGovernanceProposal(proposalId);
 
   const proposalInfo = response?.data?.proposal;
+
+  // Termination proposals show the same wind-down timeline as the vault's Activity tab.
+  const isTermination = proposalInfo?.proposalType === 'termination';
+  const { data: governanceActivity } = useVaultActivity(isTermination ? proposalInfo?.vaultId : undefined, {
+    page: 1,
+    limit: 50,
+    sortOrder: 'DESC',
+    filter: 'governance',
+  });
+  const terminationActivity = (governanceActivity?.data?.items || governanceActivity?.items || []).find(
+    a => a.activityType === 'termination' && a.proposal?.id === proposalInfo?.id
+  );
+
   useRefetchWhenProposalStatusMayChange(proposalInfo, refetch);
   const proposalBurnAssetsInfo = response?.data?.burnAssets;
   const proposalDistributionInfo = response?.data?.distributionInfo;
@@ -271,7 +288,7 @@ export const ProposalInfo = ({ proposalId }) => {
         : 'N/A',
       onClick: () => proposer && handleOwnerProposalClick(proposer?.id),
     },
-    { label: 'IPFS', value: proposalInfo?.ipfsHash || 'N/A' },
+    ...(proposalInfo?.ipfsHash ? [{ label: 'IPFS', value: proposalInfo.ipfsHash }] : []),
     { label: 'Voting system', value: proposalInfo?.votingSystem ?? 'Single choice' },
     { label: 'Start at', value: proposalInfo?.startDate ? formatDateWithTime(proposalInfo.startDate) : 'N/A' },
     { label: 'End at', value: proposalInfo?.endDate ? formatDateWithTime(proposalInfo.endDate) : 'N/A' },
@@ -343,7 +360,7 @@ export const ProposalInfo = ({ proposalId }) => {
       }
 
       case 'termination':
-        return [''];
+        return [executionOptions, { type: 'termination_notice' }];
 
       case 'burning':
         return proposalBurnAssetsInfo?.length > 0
@@ -728,13 +745,22 @@ export const ProposalInfo = ({ proposalId }) => {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="col-span-1 md:col-span-2 md:row-span-3 bg-steel-950 border border-steel-750 rounded-lg p-6 flex flex-col gap-8">
           <div className="order-1 space-y-2">
-            <div className="text-dark-100 text-md mb-3">
+            <div className="text-dark-100 text-md mb-3 flex flex-wrap items-center gap-3">
+              <ProposalTypeBadge type={proposalInfo?.proposalType} compact />
               <ProposalEndDate
                 startDate={proposalInfo?.startDate}
                 endDate={proposalInfo?.endDate}
                 proposalStatus={proposalInfo.status}
               />
             </div>
+            {proposalInfo?.status !== 'active' && (
+              <>
+                <h2 className="text-2xl font-semibold tracking-tight text-white break-words">{proposalInfo?.title}</h2>
+                {proposalInfo?.description && proposalInfo.description !== proposalInfo.title && (
+                  <p className="text-gray-400 break-words whitespace-pre-line">{proposalInfo.description}</p>
+                )}
+              </>
+            )}
           </div>
 
           <div
@@ -742,17 +768,8 @@ export const ProposalInfo = ({ proposalId }) => {
               hasEvmSwapTable ? '' : 'sm:flex-row'
             } ${showResultsPanel ? '' : 'hidden'}`}
           >
-            <div className="w-full space-y-2">
-              <div className="flex justify-between">
-                <h3 className="text-gray-400">Proposal title</h3>
-                <span className="text-white break-words">{proposalInfo?.title}</span>
-              </div>
-              <div className="flex flex-col">
-                <h3 className="text-gray-400">Proposal description</h3>
-                <span className="text-white break-words">{proposalInfo?.description}</span>
-              </div>
-            </div>
             <div className="w-full">
+              <p className="text-xs font-medium uppercase tracking-wider text-dark-100 mb-3">Details</p>
               <div className="space-y-3">
                 {proposalInfo &&
                   (() => {
@@ -878,34 +895,37 @@ export const ProposalInfo = ({ proposalId }) => {
             </div>
           )}
           <div className={`order-2 space-y-4 ${showVotePanel ? '' : 'hidden'}`}>
-            {proposalInfo?.executionError?.errorCode === 'WAITING_FOR_VAULT_STATE' ? (
+            {terminationActivity ? (
+              <TerminationTimeline
+                activity={terminationActivity}
+                chainType={proposalInfo?.vault?.chainType}
+                heading="What happened"
+              />
+            ) : proposalInfo?.executionError?.errorCode === 'WAITING_FOR_VAULT_STATE' ? (
               // Passed, and runs on its own once the vault is ready (e.g. an expansion still running).
-              <div className="bg-orange-500/10 border border-orange-500/30 rounded-lg p-6 space-y-3">
-                <div className="flex items-center space-x-2">
-                  <Clock className="h-5 w-5 text-orange-500" />
-                  <h3 className="text-lg font-semibold text-orange-500">Waiting to run</h3>
-                </div>
-                <div className="text-orange-200">
-                  {proposalInfo.executionError.userFriendlyMessage || proposalInfo.executionError.message}
-                </div>
-              </div>
+              <ProposalStatusTimeline
+                proposal={proposalInfo}
+                outcome={{
+                  icon: Clock,
+                  tone: 'orange',
+                  title: 'Waiting to run',
+                  pill: 'Passed',
+                  text: proposalInfo.executionError.userFriendlyMessage || proposalInfo.executionError.message,
+                }}
+              />
             ) : proposalInfo?.executionError ? (
-              <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-6 space-y-3">
-                <div className="flex items-center space-x-2">
-                  <AlertCircle className="h-5 w-5 text-red-500" />
-                  <h3 className="text-lg font-semibold text-red-500">Execution Error</h3>
-                </div>
-                <div className="text-red-300">
-                  {proposalInfo.executionError.userFriendlyMessage
-                    ? proposalInfo.executionError.userFriendlyMessage
-                    : proposalInfo.executionError.message}
-                </div>
-                {proposalInfo.executionError.timestamp && (
-                  <div className="text-sm text-gray-400">
-                    {formatDateWithTime(proposalInfo.executionError.timestamp)}
-                  </div>
-                )}
-              </div>
+              <ProposalStatusTimeline
+                proposal={proposalInfo}
+                outcome={{
+                  icon: XCircle,
+                  tone: 'rose',
+                  title: 'Execution',
+                  pill: 'Failed',
+                  mono: true,
+                  text: proposalInfo.executionError.userFriendlyMessage || proposalInfo.executionError.message,
+                  date: proposalInfo.executionError.timestamp,
+                }}
+              />
             ) : proposalInfo.status === 'active' ? (
               <>
                 <div className="space-y-1">
@@ -1026,59 +1046,45 @@ export const ProposalInfo = ({ proposalId }) => {
                 chainType={proposalInfo?.vault?.chainType}
               />
             ) : proposalInfo.status === 'executed' ? (
-              <div className="space-y-4">
-                <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-6 text-center space-y-3">
-                  <div className="flex items-center justify-center space-x-2">
-                    <CheckCircle className="h-6 w-6 text-green-500" />
-                    <h3 className="text-lg font-semibold text-green-500">Successfully Executed</h3>
-                  </div>
-                  <div className="text-gray-300">
-                    {proposalInfo?.proposalType === 'marketplace_action' || proposalInfo?.proposalType === 'buy_sell'
+              <ProposalStatusTimeline
+                proposal={proposalInfo}
+                outcome={{
+                  icon: CheckCircle,
+                  tone: 'emerald',
+                  title: 'Execution',
+                  pill: 'Executed',
+                  text:
+                    proposalInfo?.proposalType === 'marketplace_action' || proposalInfo?.proposalType === 'buy_sell'
                       ? getMarketplaceActionMessage()
-                      : getSuccessMessage(proposalInfo?.proposalType, proposalInfo?.vault)}
-                  </div>
-                  {proposalInfo?.executionDate && (
-                    <div className="text-sm text-gray-400">
-                      Executed on {formatDateWithTime(proposalInfo.executionDate)}
-                    </div>
-                  )}
-                </div>
-              </div>
+                      : getSuccessMessage(proposalInfo?.proposalType, proposalInfo?.vault),
+                  date: proposalInfo?.executionDate,
+                }}
+              />
             ) : proposalInfo?.status === 'rejected' ? (
-              <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-6 text-center space-y-3">
-                <div className="flex items-center justify-center space-x-2">
-                  <XCircle className="h-6 w-6 text-red-500" />
-                  <h3 className="text-lg font-semibold text-red-500">Proposal Rejected</h3>
-                </div>
-                <div className="text-gray-300">
-                  {(() => {
+              <ProposalStatusTimeline
+                proposal={proposalInfo}
+                outcome={{
+                  icon: XCircle,
+                  tone: 'rose',
+                  title: 'Outcome',
+                  pill: 'Rejected',
+                  text: (() => {
                     const totals = response?.data?.totals;
                     const yesVotes = totals?.yes ? parseFloat(totals.yes) : 0;
                     const noVotes = totals?.no ? parseFloat(totals.no) : 0;
                     const abstainVotes = totals?.abstain ? parseFloat(totals.abstain) : 0;
-                    const totalVotingPower = yesVotes + noVotes + abstainVotes;
-
-                    if (totalVotingPower === 0) {
-                      return 'This proposal did not receive any votes during the voting period and was automatically rejected.';
+                    if (yesVotes + noVotes + abstainVotes === 0) {
+                      return 'No votes were cast during the voting period, so the proposal was rejected automatically.';
                     }
-
                     if (noVotes > yesVotes) {
-                      return 'This proposal was rejected by the community. The majority voted against this proposal.';
+                      return 'The majority voted against this proposal. See the results below.';
                     }
-
-                    return 'This proposal did not meet the requirements to pass and was rejected.';
-                  })()}
-                </div>
-                <div className="text-sm text-gray-400">
-                  You can view the voting results below to see how the community voted.
-                </div>
-              </div>
+                    return 'The proposal did not meet the requirements to pass. See the results below.';
+                  })(),
+                }}
+              />
             ) : (
-              <div className="text-center py-8 space-y-4">
-                <div className="text-gray-300">
-                  This proposal voting period has concluded. You can view the final results below.
-                </div>
-              </div>
+              <ProposalStatusTimeline proposal={proposalInfo} />
             )}
           </div>
         </div>
@@ -1100,8 +1106,18 @@ export const ProposalInfo = ({ proposalId }) => {
             {votes.length ? (
               votes.map((vote, index) => (
                 <div key={index} className="flex items-center justify-between gap-2">
-                  <div className="text-gray-400">{`${vote.voterAddress?.substring(0, 6)}...${vote.voterAddress?.substring(vote.voterAddress.length - 6)}`}</div>
-                  <div className="text-white">{vote.vote}</div>
+                  <div className="font-mono text-sm text-gray-400">{`${vote.voterAddress?.substring(0, 6)}...${vote.voterAddress?.substring(vote.voterAddress.length - 6)}`}</div>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase ${
+                      vote.vote === 'yes'
+                        ? 'bg-emerald-500/15 text-emerald-500'
+                        : vote.vote === 'no'
+                          ? 'bg-rose-500/15 text-rose-500'
+                          : 'bg-steel-750 text-dark-100'
+                    }`}
+                  >
+                    {vote.vote}
+                  </span>
                 </div>
               ))
             ) : (
@@ -1115,27 +1131,26 @@ export const ProposalInfo = ({ proposalId }) => {
           }`}
         >
           <div className="space-y-3">
+            <h3 className="text-1xl font-bold">Results</h3>
+            <VoteResultBar votes={proposalInfo.votes} hasAbstain={proposalInfo?.abstain} />
+            <p className="text-xs text-dark-100">
+              Voting power snapshot:{' '}
+              {proposalInfo?.createdAt ? formatDateWithTime(proposalInfo.createdAt) : 'proposal creation'}
+            </p>
+          </div>
+          <div className="space-y-3 border-t border-steel-750 pt-6">
             <h3 className="text-1xl font-bold">Information</h3>
             {informationItems.map((item, index) => (
-              <div key={index} className="flex justify-between">
-                <div className="text-gray-400">{item.label}</div>
+              <div key={index} className="flex justify-between gap-4 text-sm">
+                <div className="shrink-0 text-gray-400">{item.label}</div>
                 <div
-                  className={`text-white ${item.onClick ? 'cursor-pointer hover:text-orange-500' : ''}`}
+                  className={`text-right text-white ${item.onClick ? 'cursor-pointer hover:text-orange-500' : ''}`}
                   onClick={item.onClick}
                 >
                   {item.value}
                 </div>
               </div>
             ))}
-          </div>
-          <div className="space-y-2">
-            <h3 className="text-1xl font-bold">Results</h3>
-            <VoteResultBar votes={proposalInfo.votes} hasAbstain={proposalInfo?.abstain} />
-            <div className="text-xs text-gray-400 italic mt-2">
-              * Voting power was calculated on{' '}
-              {proposalInfo?.createdAt ? formatDateWithTime(proposalInfo.createdAt) : 'proposal creation'} and will not
-              change during the voting period.
-            </div>
           </div>
         </div>
       </div>
