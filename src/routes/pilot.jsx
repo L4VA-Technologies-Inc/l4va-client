@@ -102,7 +102,9 @@ function PilotVaultPage() {
   // Missing session = unknown: the contract refuses it too.
   const session = (vault?.marketSession ?? '').toLowerCase();
   const closed = !!vault && (!session || session === 'closed');
-  const unavailable = !vault || vault.state?.paused || closed;
+  const pausedUntil = Number(vault?.state?.pausedUntil ?? 0);
+  const paused = pausedUntil > Date.now();
+  const unavailable = !vault || paused || closed;
   const busy = status !== 'idle';
   const onDone = r => {
     if (r?.txHash) setLastTx(r.txHash);
@@ -131,9 +133,9 @@ function PilotVaultPage() {
               The silver market is closed. Buying and redeeming reopen when it trades again.
             </div>
           )}
-          {vault.state.paused && (
+          {paused && (
             <div className="mb-6 rounded-xl border border-red-600/40 bg-red-600/10 p-4 text-sm text-red-200">
-              The vault is paused.
+              The vault is paused until {new Date(pausedUntil).toLocaleString()} (a pause lasts at most 7 days).
             </div>
           )}
 
