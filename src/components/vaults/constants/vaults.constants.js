@@ -235,21 +235,26 @@ export const assetWhitelistItemSchema = yup.object({
 
 export const assetWhitelistProposalItemSchema = assetWhitelistItemSchema.omit(['countCapMin', 'countCapMax']);
 
-const acquirerWhitelistItemSchema = yup.object({
-  walletAddress: yup
-    .string()
-    .required('Wallet address is required')
-    .min(20, 'Wallet address must be at least 20 characters')
-    .matches(cardanoAddressRegex, 'Invalid Cardano wallet address format'),
-});
+// Whitelist addresses follow the vault's chain: 0x addresses on Robinhood, bech32 on Cardano.
+const whitelistAddressSchema = yup
+  .string()
+  .required('Wallet address is required')
+  .test('chain-address', function (value) {
+    if (!value) return true;
+    if (getNetwork() === 'robinhood') {
+      return /^0x[0-9a-fA-F]{40}$/.test(value.trim())
+        ? true
+        : this.createError({ message: 'Invalid EVM wallet address (0x + 40 hex characters)' });
+    }
+    if (value.length < 20) return this.createError({ message: 'Wallet address must be at least 20 characters' });
+    return cardanoAddressRegex.test(value)
+      ? true
+      : this.createError({ message: 'Invalid Cardano wallet address format' });
+  });
 
-const contributorWhitelistItemSchema = yup.object({
-  walletAddress: yup
-    .string()
-    .required('Wallet address is required')
-    .min(20, 'Wallet address must be at least 20 characters')
-    .matches(cardanoAddressRegex, 'Invalid Cardano wallet address format'),
-});
+const acquirerWhitelistItemSchema = yup.object({ walletAddress: whitelistAddressSchema });
+
+const contributorWhitelistItemSchema = yup.object({ walletAddress: whitelistAddressSchema });
 
 export const vaultSchema = yup.object({
   // Step 1: Configure Vault
