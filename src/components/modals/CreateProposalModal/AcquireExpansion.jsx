@@ -7,6 +7,7 @@ import { LavaSteelInput } from '@/components/shared/LavaInput';
 import { LavaCheckbox } from '@/components/shared/LavaCheckbox';
 import { HoverHelp } from '@/components/shared/HoverHelp';
 import { ProposalOutcome } from '@/components/modals/CreateProposalModal/ProposalOutcome.jsx';
+import { isIndexVault } from '@/components/vaults/index/indexVault.utils';
 import { buildEvmOutcome } from '@/components/modals/CreateProposalModal/acquireExpansionOutcome.js';
 import { MIN_EXPANSION_DURATION_MS } from '@/components/vaults/constants/vaults.constants';
 import { ChainType } from '@/utils/types';
@@ -93,6 +94,7 @@ export default function AcquireExpansion({ onDataChange, error, vault }) {
     price: parseFloat(limitPrice) || 0,
     supply: Number(vault?.ftTokenSupply) || 0,
     ticker: vault?.vaultTokenTicker,
+    isIndex: isIndexVault(vault),
   });
 
   const priceTypeOptions = [
