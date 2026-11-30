@@ -120,7 +120,7 @@ export const ClaimButton = ({ claimableAmount = 0, onSuccess = null, disabled = 
 
       // ── Step 2: Ask user to sign via CIP-30 wallet ─────────────────────────
       setStatus('signing');
-      toast.loading('Please sign in your wallet...', { id: 'claim-tx' });
+      toast.loading('Please confirm in your wallet...', { id: 'claim-tx' });
 
       let userWitness;
       try {

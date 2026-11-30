@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-export const PrivacyPolicy = () => {
+const PrivacyPolicy = () => {
   return (
     <div className="container mx-auto px-4 py-12 xl:px-0 text-primary-text">
       <h1 className="text-3xl md:text-4xl font-russo font-bold mb-8 text-center">L4VA Privacy Policy</h1>

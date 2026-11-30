@@ -92,7 +92,7 @@ export const LoginModal = () => {
       const res = await login(null, null, address, network, evmSignature);
       closeModal();
       if (!res?.user) {
-        toast.error(res?.message || 'Failed to sign in');
+        toast.error(res?.message || 'Failed to connect wallet');
         return;
       }
       if (!res.user.email) {
@@ -108,7 +108,7 @@ export const LoginModal = () => {
       if (error?.code === 4001 || msg.toLowerCase().includes('rejected')) {
         toast.error('Signature rejected in wallet');
       } else {
-        toast.error(msg || 'Failed to sign in');
+        toast.error(msg || 'Failed to connect wallet');
       }
     } finally {
       if (isCurrent()) {

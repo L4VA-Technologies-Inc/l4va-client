@@ -557,7 +557,7 @@ export function UniswapSwapPanel({
         ) : disabledReason ? (
           'Swap unavailable'
         ) : !isSignedIn ? (
-          'Sign in to swap'
+          'Connect wallet to swap'
         ) : side === 'buy' ? (
           `Buy ${tokenSymbol}`
         ) : (

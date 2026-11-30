@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { SwapComponent } from '@/components/swap/Swap';
 import { useCurrency } from '@/hooks/useCurrency';
 
-export const SwapPage = () => {
+const SwapPage = () => {
   const { currencyLabel } = useCurrency();
 
   return (

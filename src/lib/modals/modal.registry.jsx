@@ -1,3 +1,5 @@
+import { Suspense } from 'react';
+
 import { useModal, useModalControls } from '@/lib/modals/modal.context';
 import { MODAL_ENTRIES } from '@/lib/modals/modal.constants';
 
@@ -15,5 +17,9 @@ export const Modal = () => {
     onClose: closeModal,
   };
 
-  return <Component {...props} />;
+  return (
+    <Suspense fallback={null}>
+      <Component {...props} />
+    </Suspense>
+  );
 };

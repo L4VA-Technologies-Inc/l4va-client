@@ -15,6 +15,7 @@ import {
   validateIndexBasket,
 } from '@/components/vaults/index/indexVault.utils';
 import { getNetwork } from '@/hooks/useNetwork';
+import { nameImpersonationReason, tickerImpersonationReason } from '@/utils/tickerImpersonation';
 
 export const MIN_SUPPLY = 1000000; // 10^6 VT
 export const MAX_SUPPLY = 1000000000000; // 10^12 VT
@@ -234,21 +235,26 @@ export const assetWhitelistItemSchema = yup.object({
 
 export const assetWhitelistProposalItemSchema = assetWhitelistItemSchema.omit(['countCapMin', 'countCapMax']);
 
-const acquirerWhitelistItemSchema = yup.object({
-  walletAddress: yup
-    .string()
-    .required('Wallet address is required')
-    .min(20, 'Wallet address must be at least 20 characters')
-    .matches(cardanoAddressRegex, 'Invalid Cardano wallet address format'),
-});
+// Whitelist addresses follow the vault's chain: 0x addresses on Robinhood, bech32 on Cardano.
+const whitelistAddressSchema = yup
+  .string()
+  .required('Wallet address is required')
+  .test('chain-address', function (value) {
+    if (!value) return true;
+    if (getNetwork() === 'robinhood') {
+      return /^0x[0-9a-fA-F]{40}$/.test(value.trim())
+        ? true
+        : this.createError({ message: 'Invalid EVM wallet address (0x + 40 hex characters)' });
+    }
+    if (value.length < 20) return this.createError({ message: 'Wallet address must be at least 20 characters' });
+    return cardanoAddressRegex.test(value)
+      ? true
+      : this.createError({ message: 'Invalid Cardano wallet address format' });
+  });
 
-const contributorWhitelistItemSchema = yup.object({
-  walletAddress: yup
-    .string()
-    .required('Wallet address is required')
-    .min(20, 'Wallet address must be at least 20 characters')
-    .matches(cardanoAddressRegex, 'Invalid Cardano wallet address format'),
-});
+const acquirerWhitelistItemSchema = yup.object({ walletAddress: whitelistAddressSchema });
+
+const contributorWhitelistItemSchema = yup.object({ walletAddress: whitelistAddressSchema });
 
 export const vaultSchema = yup.object({
   // Step 1: Configure Vault
@@ -256,6 +262,10 @@ export const vaultSchema = yup.object({
     .string()
     .min(3, 'Vault name must be at least 3 characters')
     .max(50, 'Vault name must be less than 50 characters')
+    .test('name-impersonation', function (value) {
+      const reason = getNetwork() === 'robinhood' ? nameImpersonationReason(value) : null;
+      return reason ? this.createError({ message: reason }) : true;
+    })
     .required('Vault name is required'),
   type: yup.string().required('Type is required'),
   preset: yup.string().required('Preset is required'),
@@ -263,6 +273,10 @@ export const vaultSchema = yup.object({
   vaultTokenTicker: yup
     .string()
     .matches(/^[A-Za-z0-9]{1,9}$/, 'Ticker must be 1-9 letters or numbers')
+    .test('ticker-impersonation', function (value) {
+      const reason = getNetwork() === 'robinhood' ? tickerImpersonationReason(value) : null;
+      return reason ? this.createError({ message: reason }) : true;
+    })
     .nullable(),
   description: yup.string().max(500, 'Description must be less than 500 characters').optional(),
   tokenDescription: yup.string().max(300, 'Token description must be less than 300 characters').optional(),
@@ -626,6 +640,10 @@ export const editUpcomingVaultSchema = yup.object({
   vaultTokenTicker: yup
     .string()
     .matches(/^[A-Za-z0-9]{1,9}$/, 'Ticker must be 1-9 letters or numbers')
+    .test('ticker-impersonation', function (value) {
+      const reason = getNetwork() === 'robinhood' ? tickerImpersonationReason(value) : null;
+      return reason ? this.createError({ message: reason }) : true;
+    })
     .required('Ticker is required'),
   vaultImage: yup.string().required('Vault image is required'),
   ftTokenImg: yup.string().required('Token image is required'),

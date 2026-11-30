@@ -7,6 +7,7 @@ import { formatNumber, substringAddress, formatNum, formatLargeNumber } from '@/
 import { Pagination } from '@/components/shared/Pagination.jsx';
 import { LavaSearchInput, LavaSteelInput } from '@/components/shared/LavaInput.jsx';
 import { useCurrency } from '@/hooks/useCurrency';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { clickableProps } from '@/utils/a11y';
 import { useEvmSelfCancel } from '@/hooks/useEvmSelfCancel';
 import { WithdrawContributionButton } from '@/components/vault-profile/EvmMyContributions';
@@ -28,6 +29,7 @@ const StatBadge = ({ icon: Icon, label, value }) => (
 
 export const VaultAcquiredAssetsList = ({ vault }) => {
   const [expandedAsset, setExpandedAsset] = useState(null);
+  const isMdUp = useMediaQuery('(min-width: 768px)');
   const { currencySymbol, pickByCurrency } = useCurrency();
   const isEth = vault?.chainType === 'robinhood';
   const { byAssetId, withdraw, pendingId } = useEvmSelfCancel(vault);
@@ -250,7 +252,7 @@ export const VaultAcquiredAssetsList = ({ vault }) => {
                   </tr>
                   {expandedAsset === index && (
                     <tr className="bg-steel-750">
-                      <td colSpan="5" className="px-4 py-2">
+                      <td colSpan={isMdUp ? 5 : 4} className="px-4 py-2">
                         <div className="grid grid-cols-2 gap-4 text-sm text-gray-400">
                           {!isEth && (
                             <div>

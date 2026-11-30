@@ -106,7 +106,7 @@ export const TokenDetailPage = ({ tokenId }) => {
         ? { href: `https://app.dexhunter.io/swap?tokenIdSell=&tokenIdBuy=${token.swap.token}`, label: 'DexHunter' }
         : null;
   const copyValue = token?.copy_value || tokenId;
-  const copyLabel = copyValue.length > 22 ? `${copyValue.slice(0, 10)}…${copyValue.slice(-8)}` : copyValue;
+  const copyLabel = copyValue.length > 12 ? `${copyValue.slice(0, 6)}…${copyValue.slice(-4)}` : copyValue;
   const ohlcvData = Array.isArray(chartQuery.data?.ohlcv) ? chartQuery.data.ohlcv : [];
   const positive = (token?.change_24h ?? 0) >= 0;
 
@@ -207,57 +207,59 @@ export const TokenDetailPage = ({ tokenId }) => {
           </h1>
         </div>
 
-        <button
-          type="button"
-          onClick={handleCopy}
-          className="inline-flex items-center gap-2 rounded-full border border-steel-750 bg-steel-850 px-3 py-1.5 text-xs text-dark-100 hover:text-white transition-colors"
-        >
-          <span className="font-mono">{copyLabel}</span>
-          <Copy className="w-3.5 h-3.5" />
-          {copied && <span className="text-emerald-400">Copied</span>}
-        </button>
-
-        {/* A vault token links to its vault from the button on the right instead. */}
-        {!token.vault_id && (
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-steel-750 bg-steel-850 px-3 py-1.5 text-xs text-white">
-            {SOURCE_LABEL[token.source] || token.source}
-          </span>
-        )}
-
-        {dexLink && (
-          <a
-            href={dexLink.href}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-full border border-steel-750 bg-steel-850 px-3 py-1.5 text-xs text-dark-100 hover:text-white transition-colors"
+        <div className="flex w-full md:w-auto md:flex-1 items-center gap-2 md:gap-4 min-w-0">
+          <button
+            type="button"
+            onClick={handleCopy}
+            className="inline-flex shrink-0 items-center gap-2 rounded-full border border-steel-750 bg-steel-850 px-3 py-1.5 text-xs text-dark-100 hover:text-white transition-colors"
           >
-            {dexLink.label}
-            <ExternalLink className="w-3.5 h-3.5" />
-          </a>
-        )}
+            <span className="font-mono">{copyLabel}</span>
+            <Copy className="w-3.5 h-3.5" />
+            {copied && <span className="text-emerald-400">Copied</span>}
+          </button>
 
-        <div className="ml-auto flex items-center gap-2">
-          {token.vault_id ? (
-            <Link
-              to="/vaults/$id"
-              params={{ id: token.vault_id }}
-              className="h-8 px-3 gap-1.5 rounded-lg border border-steel-750 bg-steel-850 text-xs text-dark-100 hover:text-white flex items-center justify-center"
-              aria-label="Open vault"
-            >
-              Vault
-              <ExternalLink className="w-3.5 h-3.5" />
-            </Link>
-          ) : token.explorer_url ? (
+          {/* A vault token links to its vault from the button on the right instead. */}
+          {!token.vault_id && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-steel-750 bg-steel-850 px-3 py-1.5 text-xs text-white">
+              {SOURCE_LABEL[token.source] || token.source}
+            </span>
+          )}
+
+          {dexLink && (
             <a
-              href={token.explorer_url}
+              href={dexLink.href}
               target="_blank"
               rel="noreferrer"
-              className="w-8 h-8 rounded-lg border border-steel-750 bg-steel-850 text-dark-100 hover:text-white flex items-center justify-center"
-              aria-label="Open explorer"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-steel-750 bg-steel-850 px-3 py-1.5 text-xs text-dark-100 hover:text-white transition-colors"
             >
+              {dexLink.label}
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
-          ) : null}
+          )}
+
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            {token.vault_id ? (
+              <Link
+                to="/vaults/$id"
+                params={{ id: token.vault_id }}
+                className="h-8 px-3 gap-1.5 rounded-lg border border-steel-750 bg-steel-850 text-xs text-dark-100 hover:text-white flex items-center justify-center"
+                aria-label="Open vault"
+              >
+                Vault
+                <ExternalLink className="w-3.5 h-3.5" />
+              </Link>
+            ) : token.explorer_url ? (
+              <a
+                href={token.explorer_url}
+                target="_blank"
+                rel="noreferrer"
+                className="w-8 h-8 rounded-lg border border-steel-750 bg-steel-850 text-dark-100 hover:text-white flex items-center justify-center"
+                aria-label="Open explorer"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            ) : null}
+          </div>
         </div>
       </div>
 
