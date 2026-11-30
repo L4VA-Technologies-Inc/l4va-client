@@ -1,0 +1,28 @@
+import { axiosInstance } from '@/services/api';
+
+const BASE = '/api/v1/catalyst-pilot';
+
+/** Catalyst pilot liquid vault (Pyth Pro + USDCx on Cardano). */
+export class PilotApiProvider {
+  static getVault() {
+    return axiosInstance.get(`${BASE}/vault`);
+  }
+
+  static getPrices() {
+    return axiosInstance.get(`${BASE}/prices`);
+  }
+
+  /** amount: USDCx base units (6 decimals) as a string. */
+  static buildBuy({ address, amount }) {
+    return axiosInstance.post(`${BASE}/vault/buy`, { address, amount });
+  }
+
+  /** amount: VT base units as a string. */
+  static buildRedeem({ address, amount }) {
+    return axiosInstance.post(`${BASE}/vault/redeem`, { address, amount });
+  }
+
+  static submit({ txCbor, witness }) {
+    return axiosInstance.post(`${BASE}/vault/submit`, { txCbor, witness });
+  }
+}
