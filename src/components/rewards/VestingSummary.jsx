@@ -33,7 +33,7 @@ export const VestingSummary = ({ vestingSummary, isLoading = false }) => {
     );
   }
 
-  const { totalVested = 0, totalLocked = 0, totalUnlocked = 0, nextUnlock, activePositions = 0 } = vestingSummary;
+  const { totalVested = 0, totalLocked = 0, totalUnlocked = 0, nextUnlock } = vestingSummary;
 
   const hasVestedRewards = totalVested > 0;
   const lockedPercentage = totalVested > 0 ? (totalLocked / totalVested) * 100 : 0;
@@ -104,13 +104,6 @@ export const VestingSummary = ({ vestingSummary, isLoading = false }) => {
                   <p className="text-steel-400 text-xs font-medium">On</p>
                   <p className="text-sm font-medium text-green-400">{formatDate(nextUnlock.date, 'MMM dd, yyyy')}</p>
                 </div>
-              </div>
-            )}
-
-            {/* Active Positions */}
-            {activePositions > 0 && (
-              <div className="text-center text-sm text-steel-500 pt-2">
-                {activePositions} active vesting {activePositions === 1 ? 'position' : 'positions'}
               </div>
             )}
           </div>

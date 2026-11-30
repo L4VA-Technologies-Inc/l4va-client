@@ -152,64 +152,71 @@ export const Header = () => {
   const renderNotifications = () => {
     return (
       isAuthenticated && (
-        <DropdownMenu
-          open={isNotificationsOpen}
-          onOpenChange={open => {
-            setIsNotificationsOpen(open);
-            if (open) {
-              refetch?.();
-              readAll();
-            }
-          }}
-        >
-          <DropdownMenuTrigger asChild>
-            <button
-              className="p-2 rounded-full hover:bg-steel-850 transition-colors relative"
-              aria-label="Show notifications"
-            >
-              <Bell className="w-6 h-6" />
-              {unreadCount > 0 && <span className="absolute top-1 right-1 w-2 h-2 bg-orange-500 rounded-full" />}
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align="end"
-            collisionPadding={16}
-            className="z-[1000] w-[calc(100vw-32px)] sm:w-[380px] p-4 bg-steel-950 border-0 shadow-xl mt-2 max-h-[min(500px,calc(100dvh-var(--header-height)-24px))] overflow-y-auto"
+        <>
+          {isNotificationsOpen && (
+            <div className="fixed inset-0 z-[999] bg-black/60 backdrop-blur-sm" aria-hidden="true" />
+          )}
+          <DropdownMenu
+            open={isNotificationsOpen}
+            onOpenChange={open => {
+              setIsNotificationsOpen(open);
+              if (open) {
+                refetch?.();
+                readAll();
+              }
+            }}
           >
-            <div className="flex w-full justify-between items-center mb-4">
-              <h3 className="font-bold">Notifications</h3>
+            <DropdownMenuTrigger asChild>
               <button
-                className="p-2 rounded-full hover:bg-steel-850 transition-colors relative mr-2"
-                aria-label="Hide notifications"
-                onClick={() => {
-                  setIsNotificationsOpen(false);
-                }}
+                className="p-2 rounded-full hover:bg-steel-850 transition-colors relative"
+                aria-label="Show notifications"
               >
-                <X className="w-6 h-6 text-gray-400" />
+                <Bell className="w-6 h-6" />
+                {unreadCount > 0 && <span className="absolute top-1 right-1 w-2 h-2 bg-orange-500 rounded-full" />}
               </button>
-            </div>
-            <div className="flex flex-col gap-2">
-              {fetching && notifications?.length === 0 && <div className="text-dark-100">Loading...</div>}
-              {notifications?.map(n => (
-                <div
-                  key={n.id}
-                  className="cursor-pointer rounded-xl p-4 bg-steel-900 hover:bg-steel-800 transition focus-visible:outline-2 focus-visible:outline-orange-500"
-                  {...clickableProps(() => handleNotificationClick(n))}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="end"
+              collisionPadding={16}
+              className="z-[1000] w-[calc(100vw-32px)] sm:w-[380px] p-4 bg-steel-950 border-0 shadow-xl mt-2 max-h-[calc(100dvh-var(--header-height)-24px)] sm:max-h-[min(500px,calc(100dvh-var(--header-height)-24px))] overflow-y-auto"
+            >
+              <div className="flex w-full justify-between items-center mb-4">
+                <h3 className="font-bold">Notifications</h3>
+                <button
+                  className="p-2 rounded-full hover:bg-steel-850 transition-colors relative mr-2"
+                  aria-label="Hide notifications"
+                  onClick={() => {
+                    setIsNotificationsOpen(false);
+                  }}
                 >
-                  <div className="font-medium text-white">{n.subject || 'No subject'}</div>
-                  <div className="text-base text-dark-100">{n.body || 'No message'}</div>
-                  <div className="text-sm mt-1 text-dark-100 opacity-70">{new Date(n.createdAt).toLocaleString()}</div>
-                </div>
-              ))}
-              {!fetching && notifications?.length === 0 && <div className="text-dark-100">No notifications yet</div>}
-              {hasMore && (
-                <div ref={observerTarget} className="h-10 flex items-center justify-center">
-                  {isLoading && <div className="text-dark-100">Loading more...</div>}
-                </div>
-              )}
-            </div>
-          </DropdownMenuContent>
-        </DropdownMenu>
+                  <X className="w-6 h-6 text-gray-400" />
+                </button>
+              </div>
+              <div className="flex flex-col gap-2">
+                {fetching && notifications?.length === 0 && <div className="text-dark-100">Loading...</div>}
+                {notifications?.map(n => (
+                  <div
+                    key={n.id}
+                    className="cursor-pointer rounded-xl p-4 bg-steel-900 hover:bg-steel-800 transition focus-visible:outline-2 focus-visible:outline-orange-500"
+                    {...clickableProps(() => handleNotificationClick(n))}
+                  >
+                    <div className="font-medium text-white">{n.subject || 'No subject'}</div>
+                    <div className="text-base text-dark-100">{n.body || 'No message'}</div>
+                    <div className="text-sm mt-1 text-dark-100 opacity-70">
+                      {new Date(n.createdAt).toLocaleString()}
+                    </div>
+                  </div>
+                ))}
+                {!fetching && notifications?.length === 0 && <div className="text-dark-100">No notifications yet</div>}
+                {hasMore && (
+                  <div ref={observerTarget} className="h-10 flex items-center justify-center">
+                    {isLoading && <div className="text-dark-100">Loading more...</div>}
+                  </div>
+                )}
+              </div>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </>
       )
     );
   };

@@ -39,6 +39,7 @@ import {
   TerminationActivityCard,
 } from '@/components/vault-profile/TerminationActivityCard';
 import { scrollBehavior } from '@/utils/a11y';
+import { TimelineNode } from '@/components/vault-profile/TimelineNode';
 
 const ACTIVITY_TYPES = {
   'create-vault': {
@@ -337,6 +338,7 @@ const PROPOSAL_STAGES = {
     color: 'bg-emerald-500/20 text-emerald-500',
   },
   ended: { label: 'Finished', timelineLabel: 'Voting ended', icon: CheckCircle, color: 'bg-blue-500/20 text-blue-500' },
+  rejected: { label: 'Rejected', timelineLabel: 'Voting ended', icon: XCircle, color: 'bg-rose-500/20 text-rose-500' },
 };
 
 /** Lifecycle stages and executed actions of a proposal, oldest first. */
@@ -354,30 +356,7 @@ const getProposalActionTxHashes = action =>
     ? (action.legs || []).map(leg => leg.txHash).filter(Boolean)
     : [action.tx_hash].filter(Boolean);
 
-const TIMELINE_TONES = {
-  orange: 'bg-orange-500/15 text-orange-500 ring-orange-500/30',
-  emerald: 'bg-emerald-500/15 text-emerald-500 ring-emerald-500/30',
-  blue: 'bg-blue-500/15 text-blue-500 ring-blue-500/30',
-  rose: 'bg-rose-500/15 text-rose-500 ring-rose-500/30',
-};
-
 const STAGE_TONES = { created: 'orange', started: 'emerald', ended: 'blue' };
-
-/** One node on the proposal timeline: a ringed icon on the rail, content to its right. */
-const TimelineNode = ({ icon: NodeIcon, tone, isLast, children }) => (
-  <div className="relative flex gap-3">
-    {!isLast && <span className="absolute left-4 top-9 bottom-0 w-px -translate-x-1/2 bg-steel-750" />}
-    <div
-      className={clsx(
-        'relative z-10 flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center ring-1',
-        TIMELINE_TONES[tone]
-      )}
-    >
-      <NodeIcon className="w-4 h-4" />
-    </div>
-    <div className={clsx('flex-1 min-w-0', isLast ? 'pb-0' : 'pb-5')}>{children}</div>
-  </div>
-);
 
 const NATIVE_ASSET = '0x0000000000000000000000000000000000000000';
 
@@ -442,7 +421,16 @@ const ProposalTimeline = ({ activity, vault }) => {
               ? 'The pot is reserved in the vault. Holders are paid automatically once payouts open.'
               : getSuccessMessage(activity.proposalType, activity.vault),
         }
-      : null;
+      : activity.stage === 'ended' && activity.status === 'rejected'
+        ? {
+            icon: XCircle,
+            tone: 'rose',
+            title: 'Result',
+            badge: 'Rejected',
+            plain: true,
+            text: 'The proposal did not meet the requirements to pass. Nothing was executed.',
+          }
+        : null;
   // While voting is open, show when it closes (as the termination card does).
   const votingEndsAt = activity.stage === 'started' && activity.endDate ? activity.endDate : null;
 
@@ -538,11 +526,11 @@ const ProposalTimeline = ({ activity, vault }) => {
                     outcome.tone === 'rose' ? 'bg-rose-400' : 'bg-emerald-400 animate-pulse'
                   )}
                 />
-                {outcome.tone === 'rose' ? 'Failed' : 'Executed'}
+                {outcome.badge || (outcome.tone === 'rose' ? 'Failed' : 'Executed')}
               </span>
             </div>
             {outcome.text &&
-              (outcome.tone === 'rose' ? (
+              (outcome.tone === 'rose' && !outcome.plain ? (
                 <p className="mt-2 rounded-md bg-steel-950/60 border border-steel-750 px-2 py-1.5 font-mono text-xs text-rose-300 break-words">
                   {outcome.text}
                 </p>
@@ -893,8 +881,12 @@ const ActivityCard = ({ activity, vault }) => {
         : activity.activityType;
   const config = ACTIVITY_TYPES[activityType] || ACTIVITY_TYPES.contribute;
   const Icon =
-    activity.activityType === 'proposal' ? PROPOSAL_STAGES[activity.stage]?.icon || config.icon : config.icon;
+    activity.activityType === 'proposal'
+      ? PROPOSAL_STAGES[activity.stage === 'ended' && activity.status === 'rejected' ? 'rejected' : activity.stage]
+          ?.icon || config.icon
+      : config.icon;
   const title = getActivityTitle(activity, currencyLabel);
+  const headerStage = activity.stage === 'ended' && activity.status === 'rejected' ? 'rejected' : activity.stage;
 
   const isTransaction = activity.activityType === 'transaction';
   const isProposal = activity.activityType === 'proposal';
@@ -987,7 +979,7 @@ const ActivityCard = ({ activity, vault }) => {
       <div className="p-4">
         <div className="flex items-start gap-3">
           <div className="flex-shrink-0 w-10 h-10 rounded-2xl flex items-center justify-center bg-steel-850">
-            <Icon className={clsx('w-5 h-5', config.iconColor)} />
+            <Icon className={clsx('w-5 h-5', headerStage === 'rejected' ? 'text-rose-500' : config.iconColor)} />
           </div>
 
           <div className="flex-1 min-w-0">
@@ -995,19 +987,14 @@ const ActivityCard = ({ activity, vault }) => {
               <div className="flex-1">
                 <div className="flex sm:flex-row flex-col sm:items-center items-start gap-2 mb-1">
                   <h3 className="text-lg font-bold text-white">{title}</h3>
-                  {isProposal && PROPOSAL_STAGES[activity.stage] && (
+                  {isProposal && PROPOSAL_STAGES[headerStage] && (
                     <span
                       className={clsx(
                         'text-xs font-medium uppercase px-2 py-0.5 rounded',
-                        PROPOSAL_STAGES[activity.stage].color
+                        PROPOSAL_STAGES[headerStage].color
                       )}
                     >
-                      {PROPOSAL_STAGES[activity.stage].label}
-                    </span>
-                  )}
-                  {isProposal && activity.actions?.length > 0 && (
-                    <span className="text-xs text-dark-100">
-                      {activity.actions.length} {activity.actions.length === 1 ? 'action' : 'actions'} executed
+                      {PROPOSAL_STAGES[headerStage].label}
                     </span>
                   )}
                   {(isFailedPhase || isCancelledExpansion) && activity.actions?.length > 0 && (

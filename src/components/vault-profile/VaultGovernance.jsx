@@ -1,17 +1,5 @@
 import { useState } from 'react';
-import {
-  Check,
-  CheckCircle,
-  Ellipsis,
-  XCircle,
-  CircleCheck,
-  CircleArrowUp,
-  CircleAlert,
-  ArrowLeft,
-  Trash2,
-  PauseCircle,
-  Lock,
-} from 'lucide-react';
+import { Check, CheckCircle, Ellipsis, XCircle, CircleAlert, ArrowLeft, Trash2, PauseCircle, Lock } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { useReadContract } from 'wagmi';
@@ -20,6 +8,7 @@ import { ProposalInfo } from './ProposalInfo';
 import { ProposalEndDate } from './ProposalEndDate';
 import { VoteButton } from './ProposalInfo/VoteButton';
 import { ProposalCardAction } from './ProposalInfo/ProposalCardAction';
+import { ProposalTypeBadge } from './ProposalInfo/ProposalTypeBadge';
 
 import { LavaTabs } from '@/components/shared/LavaTabs';
 import { HoverHelp } from '@/components/shared/HoverHelp';
@@ -33,7 +22,7 @@ import { ChainType } from '@/utils/types';
 import { scrollBehavior } from '@/utils/a11y';
 
 const PROPOSAL_TABS = ['All', 'Upcoming', 'Active', 'Rejected', 'Finished'];
-const PROPOSALS_PER_PAGE = 2;
+const PROPOSALS_PER_PAGE = 5;
 
 const VOTE_LABELS = { yes: 'Yes', no: 'No', abstain: 'Abstain' };
 
@@ -241,44 +230,13 @@ export const VaultGovernance = ({ vault }) => {
     </div>
   );
 
+  // The status pill already says finished/rejected; only show what it can't: an execution error.
   const renderInactiveStatus = (status, executionError) => {
-    const proposalStatus = status === 'executed' || status === 'passed' ? 'finished' : status;
-    const statusIconColors = {
-      finished: {
-        text: 'text-yellow-500',
-        background: 'bg-yellow-500/20',
-      },
-      rejected: {
-        text: 'text-red-500',
-        background: 'bg-red-500/20',
-      },
-      upcoming: {
-        text: 'text-steel-400',
-        background: 'bg-steel-600',
-      },
-    };
-
+    if (!executionError || status === 'upcoming') return null;
     return (
-      <div className="p-4 mb-6">
-        <div className="flex items-center justify-center text-center">
-          <div className={`flex flex-col items-center ${statusIconColors[proposalStatus].text}`}>
-            <div
-              className={`w-12 h-12 rounded-full flex items-center justify-center mb-3 ${statusIconColors[proposalStatus].background}`}
-            >
-              {proposalStatus === 'finished' && <CircleCheck className="w-6 h-6" />}
-              {proposalStatus === 'rejected' && <XCircle className="w-6 h-6" />}
-              {proposalStatus === 'upcoming' && <CircleArrowUp className="w-6 h-6" />}
-            </div>
-            <h4 className="text-lg font-semibold mb-2">Proposal {proposalStatus}</h4>
-            {proposalStatus === 'upcoming' && <p className="text-sm">This proposal will be available soon.</p>}
-            {proposalStatus !== 'upcoming' && executionError && (
-              <p className="text-sm text-red-400 max-w-md">{executionError}</p>
-            )}
-            {proposalStatus !== 'upcoming' && !executionError && (
-              <p className="text-sm">This proposal has been {proposalStatus}.</p>
-            )}
-          </div>
-        </div>
+      <div className="mt-1 flex items-start gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-400">
+        <XCircle className="w-4 h-4 mt-0.5 shrink-0" />
+        <span className="break-words">{executionError}</span>
       </div>
     );
   };
@@ -364,7 +322,10 @@ export const VaultGovernance = ({ vault }) => {
                     >
                       <div className="p-6 pb-5">
                         <div className="flex flex-wrap justify-between items-start gap-2 mb-1">
-                          <h3 className="text-lg font-medium break-words min-w-0">{proposal.title}</h3>
+                          <div className="flex items-center gap-3 min-w-0">
+                            <ProposalTypeBadge type={proposal.proposalType} compact />
+                            <h3 className="text-lg font-medium break-words min-w-0">{proposal.title}</h3>
+                          </div>
                           <div className="flex items-center shrink-0">
                             {proposal.approved && (
                               <span className="inline-flex items-center mr-2 text-green-500 text-sm">
@@ -375,12 +336,12 @@ export const VaultGovernance = ({ vault }) => {
                             <span
                               className={`px-3 py-1 rounded-full text-xs font-bold ${
                                 proposal.status === 'executed' || proposal.status === 'passed'
-                                  ? 'bg-yellow-700 text-yellow-400'
+                                  ? 'bg-emerald-500/20 text-emerald-500'
                                   : proposal.status === 'active'
-                                    ? 'bg-green-900 text-green-500'
+                                    ? 'bg-orange-500/20 text-orange-500'
                                     : proposal.status === 'rejected'
-                                      ? 'bg-red-900 text-red-600'
-                                      : 'bg-steel-600 text-steel-400'
+                                      ? 'bg-rose-500/20 text-rose-500'
+                                      : 'bg-steel-750 text-dark-100'
                               }`}
                             >
                               {proposal.status !== 'executed' && proposal.status !== 'passed'
@@ -412,7 +373,10 @@ export const VaultGovernance = ({ vault }) => {
                             ))}
                         </div>
 
-                        <p className="text-dark-100 mb-6 text-sm break-words">{proposal.description}</p>
+                        {proposal.description &&
+                          proposal.description.trim().toLowerCase() !== proposal.title?.trim().toLowerCase() && (
+                            <p className="text-dark-100 mb-4 text-sm break-words">{proposal.description}</p>
+                          )}
 
                         {needsVote ? (
                           <div className="mb-2 space-y-3">

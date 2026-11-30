@@ -172,9 +172,9 @@ export const SupportModal = ({ initialMessage = '' } = {}) => {
       <ModalWrapper isOpen title="Support" onClose={closeModal} size="md">
         <div className="flex flex-col items-center gap-4 text-center">
           <p className="text-sm text-dark-100">
-            Log in with your wallet to chat with the L4VA team. Your conversation is saved to your account.
+            Connect your wallet to chat with the L4VA team. Your conversation is saved to your account.
           </p>
-          <PrimaryButton onClick={() => openModal('LoginModal')}>Log in</PrimaryButton>
+          <PrimaryButton onClick={() => openModal('LoginModal')}>Connect wallet</PrimaryButton>
           {discordLink}
         </div>
       </ModalWrapper>

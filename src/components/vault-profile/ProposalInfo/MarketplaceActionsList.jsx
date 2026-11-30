@@ -62,12 +62,8 @@ const TokenCell = ({ address, meta }) => {
   }
   return (
     <span className="flex min-w-0 items-center gap-2" title={address}>
-      {t.image ? (
+      {t.image && (
         <img src={t.image} alt="" className="h-6 w-6 flex-shrink-0 rounded-full object-cover" loading="lazy" />
-      ) : (
-        <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-steel-750 text-[10px] font-bold">
-          {t.symbol.slice(0, 2).toUpperCase()}
-        </span>
       )}
       <span className="min-w-0">
         <span className="block truncate font-medium">{t.symbol}</span>
@@ -181,23 +177,22 @@ const EvmSwapTable = ({ actions, vaultId, chainType }) => {
                   {hasExecution && (
                     <td className="px-3 py-2 text-right">
                       {badge ? (
-                        <span className="inline-flex items-center gap-1.5">
+                        ex.txHash ? (
+                          <a
+                            href={getTransactionUrl(ex.txHash, chainType)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="View transaction"
+                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium transition-opacity hover:opacity-80 ${badge.cls}`}
+                          >
+                            {badge.label}
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        ) : (
                           <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${badge.cls}`}>
                             {badge.label}
                           </span>
-                          {ex.txHash && (
-                            <a
-                              href={getTransactionUrl(ex.txHash, chainType)}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-dark-100 hover:text-white"
-                              title="View transaction"
-                              aria-label="View transaction"
-                            >
-                              <ExternalLink className="h-3.5 w-3.5" />
-                            </a>
-                          )}
-                        </span>
+                        )
                       ) : (
                         <span className="text-xs text-dark-100">Not run</span>
                       )}
