@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useMemo } from 'react';
 import { ChevronDown, ChevronUp, Copy, Search, Layers, Coins, Wallet, HandCoins } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { useQuery } from '@tanstack/react-query';
 
 import { Pagination } from '@/components/shared/Pagination';
 import { useVaultAssets } from '@/services/api/queries';
@@ -13,6 +14,8 @@ import { useCurrency } from '@/hooks/useCurrency';
 import { clickableProps } from '@/utils/a11y';
 import { useEvmSelfCancel } from '@/hooks/useEvmSelfCancel';
 import { WithdrawContributionButton } from '@/components/vault-profile/EvmMyContributions';
+import { MakeNftOfferModal } from '@/components/modals/MakeNftOfferModal.jsx';
+import { NftMarketApiProvider } from '@/services/api/nft-market';
 
 const StatBadge = ({ icon: Icon, label, value }) => (
   <div className="flex items-center gap-3 px-4 py-3 rounded-xl border border-steel-800 w-full md:w-auto">
@@ -33,6 +36,20 @@ const VaultContributedAssetsList = ({ vault }) => {
   const isRobinhoodVault = vault?.chainType?.toLowerCase() === 'robinhood' || vault?.id === 'robinhood';
   const { byAssetId, withdraw, pendingId } = useEvmSelfCancel(vault);
   const policyLabel = isRobinhoodVault ? 'Contract' : 'Policy ID';
+  // Robinhood NFT marketplace: anyone can offer on an NFT the vault holds once it is locked.
+  const [offerAsset, setOfferAsset] = useState(null);
+  const canOffer = asset =>
+    isRobinhoodVault &&
+    ['locked', 'govern'].includes(vault?.vaultStatus) &&
+    String(asset?.type).toLowerCase() === 'nft' &&
+    asset?.status !== 'distributed' &&
+    asset?.status !== 'released';
+  // NFTs the vault bought through a BUY proposal (held for it by the marketplace adapter).
+  const { data: boughtNfts = [] } = useQuery({
+    queryKey: ['bought-nfts', vault?.id],
+    queryFn: () => NftMarketApiProvider.getBoughtNfts(vault.id),
+    enabled: isRobinhoodVault && !!vault?.id,
+  });
 
   const [appliedFilters, setAppliedFilters] = useState({
     page: 1,
@@ -186,6 +203,8 @@ const VaultContributedAssetsList = ({ vault }) => {
             currencySymbol={currencySymbol}
             isAda={isAda}
             isRobinhoodVault={isRobinhoodVault}
+            canOffer={canOffer}
+            onMakeOffer={setOfferAsset}
           />
           <div className="md:block overflow-x-auto rounded-2xl border border-steel-750 hidden">
             <table className="w-full">
@@ -243,6 +262,18 @@ const VaultContributedAssetsList = ({ vault }) => {
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center justify-end gap-3">
+                            {canOffer(asset) && (
+                              <button
+                                type="button"
+                                className="rounded-lg border border-orange-500 px-3 py-1 text-xs text-white hover:bg-orange-500/20"
+                                onClick={e => {
+                                  e.stopPropagation();
+                                  setOfferAsset(asset);
+                                }}
+                              >
+                                Make offer
+                              </button>
+                            )}
                             {byAssetId.has(asset.id) && (
                               <WithdrawContributionButton
                                 contribution={byAssetId.get(asset.id)}
@@ -328,6 +359,39 @@ const VaultContributedAssetsList = ({ vault }) => {
             </table>
           </div>
         </>
+      )}
+
+      {boughtNfts.length > 0 && (
+        <div className="rounded-2xl border border-steel-750 p-4 flex flex-col gap-3">
+          <p className="text-white font-medium">Bought NFTs</p>
+          {boughtNfts.map(n => (
+            <div key={n.positionId} className="flex items-center justify-between gap-3 text-sm">
+              <span className="text-white break-all">
+                {substringAddress(n.nftContract)} #{n.tokenId}
+              </span>
+              {['locked', 'govern'].includes(vault?.vaultStatus) && (
+                <button
+                  type="button"
+                  className="rounded-lg border border-orange-500 px-3 py-1 text-xs text-white hover:bg-orange-500/20"
+                  onClick={() => setOfferAsset({ policyId: n.nftContract, assetId: n.tokenId, name: null })}
+                >
+                  Make offer
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {offerAsset && (
+        <MakeNftOfferModal
+          isOpen
+          onClose={() => setOfferAsset(null)}
+          vault={vault}
+          nftContract={offerAsset.policyId}
+          tokenId={offerAsset.assetId}
+          nftName={offerAsset.name}
+        />
       )}
 
       {pagination && pagination.totalPages > 1 && (

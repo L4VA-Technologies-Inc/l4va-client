@@ -2,6 +2,8 @@ import { useCallback, useState } from 'react';
 
 import SwapAction from './SwapAction';
 import EvmSwapAction from './EvmSwapAction';
+import EvmNftSellOfferAction from './EvmNftSellOfferAction';
+import EvmNftBuyAction from './EvmNftBuyAction';
 
 import { LavaSteelSelect } from '@/components/shared/LavaSelect.jsx';
 import { UnlistAction } from '@/components/modals/CreateProposalModal/MarketActions/UnlistAction.jsx';
@@ -20,9 +22,17 @@ const cardanoMarketOptions = [
 ];
 
 const evmMarketOptions = [{ value: 'evm_swap', label: 'Swap (Uniswap)' }];
+// Robinhood NFT marketplace (Seaport). Index vaults trade only through re-weights.
+const evmNftMarketOptions = [
+  { value: 'evm_nft_sell_offer', label: 'Sell NFT at an offer' },
+  { value: 'evm_nft_buy', label: 'Buy NFT (OpenSea listing)' },
+];
 
 export const MarketActions = ({ vault, vaultId, assetsWhitelist, onDataChange, error, isEvmVault }) => {
-  const marketOptions = isEvmVault ? evmMarketOptions : cardanoMarketOptions;
+  const evmNftEnabled = isEvmVault && vault?.vaultArchetype !== 'index_weighted';
+  const marketOptions = isEvmVault
+    ? [...evmMarketOptions, ...(evmNftEnabled ? evmNftMarketOptions : [])]
+    : cardanoMarketOptions;
   const [selectedOption, setSelectedOption] = useState(marketOptions[0].value);
 
   const handleOptionChange = value => {
@@ -48,9 +58,9 @@ export const MarketActions = ({ vault, vaultId, assetsWhitelist, onDataChange, e
 
   return (
     <div className="space-y-5">
-      {/* Robinhood vaults only swap on Uniswap, so a one-option picker is noise; the swap
-          form below already says it trades on Uniswap. */}
-      {!isEvmVault && (
+      {/* A one-option picker is noise: index vaults only swap on Uniswap, and the swap form
+          below already says so. */}
+      {marketOptions.length > 1 && (
         <>
           <h3 className="text-lg font-medium">Market Options</h3>
           <LavaSteelSelect
@@ -88,6 +98,12 @@ export const MarketActions = ({ vault, vaultId, assetsWhitelist, onDataChange, e
       {/* EVM actions */}
       {isEvmVault && selectedOption === 'evm_swap' && (
         <EvmSwapAction vault={vault} onDataChange={handleActionDataChange} error={error} />
+      )}
+      {evmNftEnabled && selectedOption === 'evm_nft_sell_offer' && (
+        <EvmNftSellOfferAction vault={vault} onDataChange={handleActionDataChange} error={error} />
+      )}
+      {evmNftEnabled && selectedOption === 'evm_nft_buy' && (
+        <EvmNftBuyAction onDataChange={handleActionDataChange} error={error} />
       )}
     </div>
   );

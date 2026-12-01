@@ -19,6 +19,46 @@ const ActionField = ({ label, value, children, className }) => (
 const shortAddr = addr => (addr ? `${addr.slice(0, 8)}\u2026${addr.slice(-6)}` : 'N/A');
 
 const ZERO_ADDR = '0x0000000000000000000000000000000000000000';
+
+const fmtEthWei = wei => {
+  if (!wei) return 'N/A';
+  try {
+    return `${Number(formatUnits(BigInt(wei), 18)).toLocaleString(undefined, { maximumFractionDigits: 5 })} ETH`;
+  } catch {
+    return 'N/A';
+  }
+};
+
+/** Robinhood NFT marketplace action (Seaport): sell at a buyer's offer, or buy a listing. */
+const EvmNftActionFields = ({ action }) => {
+  const isSell = action.exec === 'NFT_SELL_OFFER';
+  const m = action.market;
+  return (
+    <>
+      <ActionField label="Market" value="Seaport (OpenSea / L4VA offers)" />
+      <ActionField label="Type" value={isSell ? 'Sell NFT at offer' : 'Buy NFT'} />
+      <ActionField label="NFT" value={`${shortAddr(action.nftContract)} #${action.tokenId ?? ''}`} />
+      {isSell ? (
+        <>
+          <ActionField label="Offer" value={fmtEthWei(action.priceWei)} />
+          <ActionField label="Vault receives (before trade fee)" value={fmtEthWei(action.sellerGrossWei)} />
+        </>
+      ) : (
+        <>
+          <ActionField label="Listing price" value={fmtEthWei(action.listingPriceWei)} />
+          <ActionField label="Max price" value={fmtEthWei(action.maxPriceWei)} />
+        </>
+      )}
+      {m && (
+        <>
+          <ActionField label="Floor (at proposal)" value={fmtEthWei(m.floorWei)} />
+          <ActionField label="Best OpenSea offer (at proposal)" value={fmtEthWei(m.bestOfferWei)} />
+        </>
+      )}
+      {action.assetStatus && <ActionField label="Status" className="uppercase" value={action.assetStatus} />}
+    </>
+  );
+};
 const formatAmount = v => {
   const n = Number(v);
   if (!Number.isFinite(n)) return v ?? 'N/A';
@@ -216,6 +256,7 @@ export const MarketplaceActionsList = ({ actions, type = 'marketplace', chainTyp
   const isDexHunterSwap = actions[0]?.market === 'DexHunter' || actions[0]?.slippage !== undefined;
   const isEvmUniswapSwap = actions[0]?.market === 'Uniswap' && actions[0]?.inputAsset;
   const isEvmClosePosition = actions[0]?.exec === 'CLOSE_POSITION';
+  const isEvmNftAction = actions[0]?.exec === 'NFT_SELL_OFFER' || actions[0]?.exec === 'NFT_BUY';
 
   if (isEvmUniswapSwap) return <EvmSwapTable actions={actions} vaultId={vaultId} chainType={chainType} />;
 
@@ -230,7 +271,9 @@ export const MarketplaceActionsList = ({ actions, type = 'marketplace', chainTyp
           <div key={index} className="space-y-2">
             <div className="text-sm text-gray-500">Action {index + 1}</div>
             <div className="space-y-2">
-              {isEvmUniswapSwap ? (
+              {isEvmNftAction ? (
+                <EvmNftActionFields action={action} />
+              ) : isEvmUniswapSwap ? (
                 <>
                   <ActionField label="Market" value="Uniswap V3 (Robinhood Chain)" />
                   <ActionField label="Type" value="Token Swap" />

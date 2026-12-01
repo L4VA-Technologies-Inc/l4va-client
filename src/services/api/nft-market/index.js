@@ -1,0 +1,41 @@
+import { axiosInstance } from '@/services/api';
+
+const base = '/api/v1';
+
+/** Robinhood NFT marketplace: offers on vault NFTs (signed Seaport orders) and market prices. */
+export class NftMarketApiProvider {
+  static async getConfig() {
+    const { data } = await axiosInstance.get(`${base}/nft-market/config`);
+    return data;
+  }
+
+  static async getMarket(nftContract, tokenId) {
+    const { data } = await axiosInstance.get(`${base}/nft-market/price/${nftContract}/${tokenId}`);
+    return data;
+  }
+
+  static async listOffers(vaultId, params = {}) {
+    const { data } = await axiosInstance.get(`${base}/vaults/${vaultId}/nft-offers`, { params });
+    return data;
+  }
+
+  static async createOffer(vaultId, body) {
+    const { data } = await axiosInstance.post(`${base}/vaults/${vaultId}/nft-offers`, body);
+    return data;
+  }
+
+  static async importOpenSeaOffer(vaultId, body) {
+    const { data } = await axiosInstance.post(`${base}/vaults/${vaultId}/nft-offers/opensea`, body);
+    return data;
+  }
+
+  static async cancelOffer(vaultId, offerId) {
+    const { data } = await axiosInstance.delete(`${base}/vaults/${vaultId}/nft-offers/${offerId}`);
+    return data;
+  }
+
+  static async getBoughtNfts(vaultId) {
+    const { data } = await axiosInstance.get(`${base}/vaults/${vaultId}/bought-nfts`);
+    return data;
+  }
+}
