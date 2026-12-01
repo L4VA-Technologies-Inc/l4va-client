@@ -708,6 +708,7 @@ export const ProposalInfo = ({ proposalId }) => {
           price: Number(acquireExpansionCfg.limitPrice) || 0,
           supply: 0,
           ticker: proposalInfo?.vault?.vault_token_ticker,
+          isIndex: proposalInfo?.vault?.vaultArchetype === 'index_weighted',
         })
       : null;
   const showVotePanel = !isActive || detailPage === 'vote';

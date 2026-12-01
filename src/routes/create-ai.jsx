@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Navigate, useNavigate } from '@tanstack/react-router';
 import { AnimatePresence, motion, MotionConfig, useDragControls } from 'framer-motion';
 import { ArrowLeft, X } from 'lucide-react';
@@ -22,6 +22,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useNetwork } from '@/hooks/useNetwork';
 import { VaultsApiProvider } from '@/services/api/vaults';
 import { formatVaultData } from '@/components/vaults/utils/vaults.utils';
+import { tickerLookalikeWarning } from '@/utils/tickerImpersonation';
 
 const CreateAiComponent = () => {
   const { isAuthenticated, isLoading } = useAuth();
@@ -122,6 +123,20 @@ const CreateAiComponent = () => {
 
   // The assistant requests a launch through a backend-validated action; the user still confirms it.
   const launchRequest = builder.pendingAction?.name === 'launch_vault' ? builder.pendingAction : null;
+
+  const { data: supportedTokens } = useQuery({
+    queryKey: ['index-supported-tokens'],
+    queryFn: () => VaultsApiProvider.getIndexSupportedTokens(),
+    staleTime: 10 * 60 * 1000,
+    retry: 1,
+    enabled: !!launchRequest,
+  });
+  const tickerWarning = isRobinHood
+    ? tickerLookalikeWarning(
+        builder.vault?.vaultTokenTicker,
+        (supportedTokens?.tokens ?? []).map(t => t.symbol)
+      )
+    : null;
 
   const handleLaunch = async () => {
     if (isLaunching) return;
@@ -347,6 +362,7 @@ const CreateAiComponent = () => {
             isLaunching={isLaunching}
             isOpen
             vaultName={builder.vault?.name}
+            warning={tickerWarning}
             onClose={builder.clearAction}
             onConfirm={handleLaunch}
           />

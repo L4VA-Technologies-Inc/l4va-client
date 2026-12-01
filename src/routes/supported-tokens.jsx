@@ -86,9 +86,9 @@ const SupportedTokensPage = () => {
         </div>
 
         {/* Desktop table */}
-        <div className="hidden md:block overflow-x-auto">
+        <div className="hidden md:block overflow-auto max-h-[560px]">
           <table className="w-full text-sm">
-            <thead>
+            <thead className="sticky top-0 z-10 bg-steel-950">
               <tr className="text-left text-xs uppercase text-dark-100">
                 <th className="px-2 py-2 font-medium">Token</th>
                 <th className="px-2 py-2 font-medium">Type</th>
@@ -121,7 +121,7 @@ const SupportedTokensPage = () => {
         </div>
 
         {/* Mobile cards */}
-        <div className="md:hidden flex flex-col gap-2">
+        <div className="md:hidden flex flex-col gap-2 overflow-y-auto max-h-[70vh]">
           {visible.map(t => (
             <div key={t.address} className="rounded-xl bg-steel-850 p-3">
               <div className="flex items-start justify-between gap-3">
@@ -149,6 +149,55 @@ const SupportedTokensPage = () => {
                   : 'No tokens in this list yet.'}
           </p>
         )}
+      </section>
+
+      <section className="rounded-2xl bg-steel-950 border border-steel-850 px-5 py-5 sm:px-8 sm:py-6 grid gap-6 md:grid-cols-2">
+        <div>
+          <h2 className="font-semibold text-lg mb-2">How tokens are checked</h2>
+          <p className="text-sm text-dark-100 mb-3">
+            A vault has to be able to sell a token too (rebalancing, exits), so we test both directions: buy it with ETH
+            through Uniswap and sell it straight back.
+          </p>
+          <ul className="space-y-1.5 text-sm">
+            <li>
+              <span className="font-semibold text-orange-500">Up to 5%</span>{' '}
+              <span className="text-dark-100">lost on ~0.1 ETH: supported.</span>
+            </li>
+            <li>
+              <span className="font-semibold text-yellow-400">Up to 15%</span>{' '}
+              <span className="text-dark-100">on ~0.03 ETH: possible for small vaults, on request.</span>
+            </li>
+            <li>
+              <span className="font-semibold text-red-400">Worse, or no way to sell back:</span>{' '}
+              <span className="text-dark-100">not supported yet.</span>
+            </li>
+          </ul>
+          <p className="mt-3 text-sm text-dark-100">
+            There is no fixed TVL minimum. As a rough guide, a balanced pool (token and USDG/ETH roughly equal, 0.3%
+            fee) needs about $15–20k to pass. Pools with custom hooks are not supported yet.
+          </p>
+        </div>
+        <div>
+          <h2 className="font-semibold text-lg mb-2">Why the cost can be high</h2>
+          <ol className="list-decimal space-y-2 pl-5 text-sm text-dark-100">
+            <li>
+              <span className="text-white">Fees, twice.</span> A vault pays the pool fee when it buys and again when it
+              sells, often across two pools (ETH → USDG → token). Many stock-token pools charge 1–10% instead of 0.3%.
+            </li>
+            <li>
+              <span className="text-white">Pool size.</span> A pool is two buckets (token and USDG) and the price is
+              their ratio. With ~$500 per side, a $50 buy moves the price ~20% against you, and selling back moves it
+              again: ~18% lost before fees.
+            </li>
+            <li>
+              <span className="text-white">One-sided pools.</span> Some pools are mostly the token with almost no USDG.
+              Buying works, but there is nothing to sell into, so selling back loses 90% or more.
+            </li>
+          </ol>
+          <p className="mt-3 text-sm text-dark-100">
+            For comparison, GLD has ~$90k per side at a 0.3% fee: a round trip costs about 0.1%.
+          </p>
+        </div>
       </section>
 
       <p className="flex items-start gap-2 text-xs text-dark-100">
