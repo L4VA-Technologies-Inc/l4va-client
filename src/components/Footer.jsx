@@ -23,6 +23,7 @@ const navLinks = [
   { to: '/vaults?tab=contribution', label: 'Contribute', isRequireAuth: true, hideOnRobinhood: true },
   { to: '/vaults?tab=acquire', label: 'Acquire', isRequireAuth: true },
   { to: '/how-it-works', label: 'How it works', isRequireAuth: false },
+  { to: '/supported-tokens', label: 'Supported tokens', isRequireAuth: false, robinhoodOnly: true },
   { to: 'https://l4va.com/', label: 'About us', isRequireAuth: false, isExternal: true },
   { to: '/terms-of-service', label: 'Terms of Service', isRequireAuth: false },
   { to: '/privacy-policy', label: 'Privacy Policy', isRequireAuth: false },
@@ -89,7 +90,7 @@ export const Footer = () => {
       </div>
       <div className="grid grid-cols-2 md:flex md:flex-row md:justify-center gap-4 md:gap-8 mb-8 md:mb-16 text-center">
         {navLinks
-          .filter(link => !(isRobinHood && link.hideOnRobinhood))
+          .filter(link => !(isRobinHood && link.hideOnRobinhood) && !(!isRobinHood && link.robinhoodOnly))
           .map(link => (
             <NavLink
               key={link.to}
