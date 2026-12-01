@@ -32,13 +32,38 @@ const transformDataToCandles = ohlcvData => {
   return out;
 };
 
+// Sub-cent tokens (e.g. $0.000312) collapse to "0.00" with the default 2-decimal scale, flattening
+// the whole series onto one line. Derive precision from the data so the axis shows ~4 significant
+// digits of the actual price movement.
+const getPriceFormat = candles => {
+  let min = Infinity;
+  let max = -Infinity;
+  for (const c of candles) {
+    min = Math.min(min, c.low, c.open, c.close);
+    max = Math.max(max, c.high, c.open, c.close);
+  }
+  const range = max - min;
+  const ref = range > 0 ? range : Math.abs(max) || 1;
+  const precision = Math.min(12, Math.max(2, Math.ceil(-Math.log10(ref)) + 3));
+  return {
+    type: 'custom',
+    minMove: 10 ** -precision,
+    formatter: price => {
+      if (!Number.isFinite(price)) return '';
+      const abs = Math.abs(price);
+      if (abs >= 1) return price.toFixed(Math.min(precision, 4));
+      return price.toFixed(precision).replace(/(\.\d*?[1-9])0+$/, '$1');
+    },
+  };
+};
+
 const ChartSkeleton = () => (
   <div className="w-full min-h-[260px] md:min-h-[320px] rounded-lg border border-steel-800/50 bg-steel-900/40">
     <div className="h-[260px] md:h-[320px] w-full animate-pulse bg-gradient-to-r from-steel-800/60 via-steel-900/60 to-steel-800/60" />
   </div>
 );
 
-const VaultChart = ({ ohlcvData, isLoading, isNotFound, emptyMessage }) => {
+const VaultChart = ({ ohlcvData, isLoading, isNotFound, emptyMessage, fill = false }) => {
   const chartContainerRef = useRef(null);
 
   useEffect(() => {
@@ -59,8 +84,6 @@ const VaultChart = ({ ohlcvData, isLoading, isNotFound, emptyMessage }) => {
       grid: { vertLines: { color: '#1e293b' }, horzLines: { color: '#1e293b' } },
       timeScale: { timeVisible: true, secondsVisible: false },
       rightPriceScale: { borderColor: '#1e293b', textColor: '#94a3b8' },
-      width: chartContainerRef.current?.clientWidth || 600,
-      height: 400,
     });
 
     // This is the v5 way to add a candlestick series
@@ -70,27 +93,14 @@ const VaultChart = ({ ohlcvData, isLoading, isNotFound, emptyMessage }) => {
       borderVisible: false,
       wickUpColor: '#22c55e',
       wickDownColor: '#ef4444',
+      priceFormat: getPriceFormat(candles),
     });
 
     candleSeries.setData(candles);
     chart.timeScale().fitContent();
 
-    // Handle resize
-    const handleResize = () => {
-      if (chart && chartContainerRef.current) {
-        chart.applyOptions({
-          width: chartContainerRef.current.clientWidth,
-        });
-      }
-    };
-
-    // Track the container, not the window: the chart must also follow layout changes
-    // (sidebars, tabs, grid reflow) that don't resize the window.
-    const resizeObserver = new ResizeObserver(handleResize);
-    if (chartContainerRef.current) resizeObserver.observe(chartContainerRef.current);
-
+    // autoSize tracks the container (width and height) via its own ResizeObserver.
     return () => {
-      resizeObserver.disconnect();
       if (chart) chart.remove();
     };
   }, [ohlcvData]);
@@ -108,8 +118,13 @@ const VaultChart = ({ ohlcvData, isLoading, isNotFound, emptyMessage }) => {
   }
 
   return (
-    <div className="w-full rounded-lg border border-steel-800/50 bg-steel-900/40">
-      <div ref={chartContainerRef} className="w-full min-h-[260px] md:min-h-[320px]" />
+    <div
+      className={`w-full rounded-lg border border-steel-800/50 bg-steel-900/40 ${fill ? 'flex-1 flex flex-col' : ''}`}
+    >
+      <div
+        ref={chartContainerRef}
+        className={fill ? 'w-full flex-1 min-h-[320px] md:min-h-[440px]' : 'w-full h-[320px] md:h-[400px]'}
+      />
     </div>
   );
 };
