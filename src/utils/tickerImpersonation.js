@@ -75,12 +75,30 @@ export const RESERVED_TICKERS = [
 const RESERVED_NAME_WORDS = ['robinhood', 'token'];
 const reserved = new Set(RESERVED_TICKERS);
 
+// Blocking: only an exact match with another token's ticker.
 export const tickerImpersonationReason = ticker => {
   const t = (ticker || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (!t) return null;
-  if (reserved.has(t)) return `Ticker "${t}" is already used by another token`;
-  const hit = RESERVED_TICKERS.find(r => r.length >= 3 && t.includes(r));
-  return hit ? `Ticker contains "${hit}", the ticker of another token` : null;
+  return reserved.has(t) ? `Ticker "${t}" is already used by another token` : null;
+};
+
+// Non-blocking warning: the ticker contains another token's ticker (e.g. MIXTAPE contains APE).
+// `extraSymbols` = supported tokens list from the API.
+export const tickerLookalikeWarning = (ticker, extraSymbols = []) => {
+  const t = (ticker || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!t || reserved.has(t)) return null;
+  const extra = extraSymbols.map(s =>
+    (s || '')
+      .trim()
+      .replace(/on$/, '')
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, '')
+  );
+  if (extra.includes(t)) return null;
+  const hit = [...RESERVED_TICKERS, ...extra].find(r => r.length >= 3 && t.includes(r));
+  return hit
+    ? `Ticker "${t}" contains "${hit}", the ticker of another token. Some wallets or Uniswap may flag it as a lookalike.`
+    : null;
 };
 
 export const nameImpersonationReason = name => {

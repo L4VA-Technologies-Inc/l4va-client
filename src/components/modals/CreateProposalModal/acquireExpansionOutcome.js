@@ -11,7 +11,7 @@ const formatDuration = ms => {
 };
 
 /** Robinhood acquire expansion, step by step, from the values entered so far (also used on the proposal page). */
-export function buildEvmOutcome({ duration, maxEth, noMax, price, supply, ticker }) {
+export function buildEvmOutcome({ duration, maxEth, noMax, price, supply, ticker, isIndex = false }) {
   const durationText = formatDuration(duration);
   const vt = ticker || 'VT';
   const newVtAtMax = !noMax && maxEth > 0 && price > 0 ? maxEth * price : null;
@@ -43,6 +43,17 @@ export function buildEvmOutcome({ duration, maxEth, noMax, price, supply, ticker
             ' The ETH raised stays in the vault.'
           : `New ${vt} is minted for every ETH raised. The ETH raised stays in the vault.`,
     },
+    ...(isIndex
+      ? [
+          {
+            title: 'The vault buys its assets and rebalances automatically.',
+            detail:
+              'After the window closes, the vault spends the raised ETH (above its cash reserve) on the basket ' +
+              'and brings every asset back to its target weight. It may also sell assets that are above their ' +
+              'weight. Trades Uniswap cannot route are skipped, and the ETH for them stays in the vault.',
+          },
+        ]
+      : []),
   ];
   const summary =
     price > 0 && !noMax && maxEth > 0
