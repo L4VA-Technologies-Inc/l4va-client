@@ -128,7 +128,7 @@ export const TokenDetailPage = ({ tokenId }) => {
   const positive = (changePct ?? 0) >= 0;
   // Thin pools give a noisy, easily-moved price; flag it like Uniswap does.
   const lowConfidence =
-    token?.source !== 'vault' && token?.liquidity_usd != null && Number(token.liquidity_usd) < 10000;
+    token?.chart_kind !== 'nav' && token?.liquidity_usd != null && Number(token.liquidity_usd) < 10000;
 
   const fmt = (field, opts) =>
     formatTokenMoney(pickTokenAmount(token, pickByCurrency, AMOUNT_KEYS[field]), currency, currencySymbol, opts);
@@ -354,11 +354,24 @@ export const TokenDetailPage = ({ tokenId }) => {
                   {fmt('price', { price: true })}
                 </span>
                 <span
-                  className={clsx('text-sm font-medium tabular-nums', positive ? 'text-emerald-400' : 'text-rose-400')}
+                  className={clsx(
+                    'inline-flex items-center gap-1 text-sm font-medium tabular-nums',
+                    positive ? 'text-emerald-400' : 'text-rose-400'
+                  )}
                 >
-                  {chartDelta && Math.abs(chartDelta.pct) < 0.005 && chartDelta.pct !== 0
-                    ? `${positive ? '+' : '-'}<0.01%`
-                    : formatChange(changePct)}
+                  {changePct != null && Number(changePct) !== 0 && (
+                    <span className="text-[10px]">{positive ? '▲' : '▼'}</span>
+                  )}
+                  {chartDelta && chartDelta.abs !== 0 && (
+                    <span>{formatUsdPriceAsCurrency(Math.abs(chartDelta.abs))}</span>
+                  )}
+                  <span>
+                    {chartDelta && chartDelta.abs !== 0 ? '(' : ''}
+                    {chartDelta && Math.abs(chartDelta.pct) < 0.005 && chartDelta.pct !== 0
+                      ? '<0.01%'
+                      : formatChange(chartDelta && chartDelta.abs !== 0 ? Math.abs(changePct) : changePct)}
+                    {chartDelta && chartDelta.abs !== 0 ? ')' : ''}
+                  </span>
                 </span>
                 {lowConfidence && (
                   <span
