@@ -141,12 +141,12 @@ export const VAULT_TAGS_OPTIONS = [
   { value: 'Protocol', label: 'Protocol' },
   { value: 'LP Token', label: 'LP Token' },
   { value: 'Wrapped', label: 'Wrapped' },
+  { value: 'AI', label: 'AI' },
 ];
 
 // Tags for NFT / real-world-asset vaults, hidden on index vaults (fungible tokens only).
 const NON_INDEX_TAGS = new Set([
   'NFT',
-  'RWA',
   'Real Estate',
   'Insurance',
   'Commodity',

@@ -1,10 +1,36 @@
 import { useCallback, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { formatUnits } from 'viem';
+import { erc20Abi, formatUnits } from 'viem';
 import { useAccount } from 'wagmi';
+import { readContracts } from 'wagmi/actions';
 
 import { fetchTokenMetadata, fetchWalletTokens, searchTokens, type BlockscoutWalletToken } from '@/lib/evm/blockscout';
 import type { GroupedPolicy } from '@/hooks/useAssets';
+import { robinhoodChain, wagmiConfig } from '@/lib/evm/wagmi.config';
+
+/**
+ * Reads `symbol()` and `name()` straight from an ERC-20 contract. Fallback for when
+ * Blockscout does not answer (its domain sits behind a Cloudflare challenge), so a
+ * pasted token still gets its ticker. Returns null when the contract has neither.
+ */
+const readErc20Metadata = async (address: string): Promise<{ symbol: string; name: string } | null> => {
+  try {
+    const [symbol, name] = await readContracts(wagmiConfig, {
+      allowFailure: true,
+      contracts: (['symbol', 'name'] as const).map(functionName => ({
+        address: address as `0x${string}`,
+        abi: erc20Abi,
+        functionName,
+        chainId: robinhoodChain.id,
+      })),
+    });
+    const sym = symbol.status === 'success' ? String(symbol.result) : '';
+    const nm = name.status === 'success' ? String(name.result) : '';
+    return sym || nm ? { symbol: sym, name: nm } : null;
+  } catch {
+    return null;
+  }
+};
 
 const isNftType = (type: string): boolean => type === 'ERC-721' || type === 'ERC-1155';
 
@@ -158,14 +184,16 @@ export const useEvmAssets = () => {
           if (match) return match;
 
           const metadata = await fetchTokenMetadata(id);
-          if (metadata) return toGroupedPolicy(metadata, 0);
+          if (metadata?.symbol || metadata?.name) return toGroupedPolicy(metadata, 0);
 
+          const onChain = await readErc20Metadata(id);
+          const label = onChain ? onChain.symbol || onChain.name : '';
           return {
             policyId: id,
-            name: '',
-            assetName: '',
+            name: label,
+            assetName: label,
             count: 1,
-            collectionName: null,
+            collectionName: onChain ? onChain.name || onChain.symbol : null,
             isVerified: false,
             verificationPlatform: null,
             isLpToken: false,
