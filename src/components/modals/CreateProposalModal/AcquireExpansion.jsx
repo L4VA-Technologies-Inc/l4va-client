@@ -20,6 +20,8 @@ export default function AcquireExpansion({ onDataChange, error, vault }) {
   const exampleContributionAmount = isEvmVault ? 1 : 100;
   // Robinhood: the expansion window matches the acquire window (max 7 days) and is capped at 100,000 ETH.
   const maxAmount = isEvmVault ? 100000 : 1000000000;
+  // Max VT minted per 1 native coin; the API enforces the same caps.
+  const maxLimitPrice = isEvmVault ? 1000000000 : 1000000;
   // Same max as the acquire window, from the API vault spec for the vault's own chain.
   useVaultSpec(isEvmVault ? 'robinhood' : 'cardano');
   const maxDurationMs = isEvmVault ? getFieldBounds('acquireWindowDuration', 'robinhood').max : undefined;
@@ -127,7 +129,7 @@ export default function AcquireExpansion({ onDataChange, error, vault }) {
     const maxAdaNum = parseFloat(maxAda) || 0;
     const limitPriceNum = parseFloat(limitPrice) || 0;
     const MAX_ADA_LIMIT = maxAmount;
-    const MAX_LIMIT_PRICE = 1000000; // 1 million VT per 1 ADA
+    const MAX_LIMIT_PRICE = maxLimitPrice;
 
     // Calculate minimum limit price based on vault decimals to prevent on-chain multiplier = 0
     // multiplier = floor(limitPrice * 10^decimals / 10^6) >= 1  =>  limitPrice >= 10^(6 - decimals)
@@ -163,6 +165,7 @@ export default function AcquireExpansion({ onDataChange, error, vault }) {
     onDataChange,
     vault?.ftTokenDecimals,
     maxAmount,
+    maxLimitPrice,
     maxDurationMs,
   ]);
 
@@ -311,13 +314,13 @@ export default function AcquireExpansion({ onDataChange, error, vault }) {
                 type="number"
                 step={priceDerived ? 'any' : Math.pow(10, 6 - (vault?.ftTokenDecimals || 6))}
                 min={priceDerived ? 0 : Math.pow(10, 6 - (vault?.ftTokenDecimals || 6))}
-                max={priceDerived ? undefined : '1000000'}
+                max={priceDerived ? undefined : String(maxLimitPrice)}
                 value={priceDerived ? priceInput : limitPrice}
                 onChange={value => {
                   if (priceDerived) return onPriceInputChange(value);
                   const numValue = parseFloat(value);
-                  if (numValue > 1000000) {
-                    setLimitPrice('1000000');
+                  if (numValue > maxLimitPrice) {
+                    setLimitPrice(String(maxLimitPrice));
                   } else {
                     setLimitPrice(value);
                   }
@@ -344,13 +347,18 @@ export default function AcquireExpansion({ onDataChange, error, vault }) {
                   );
                 }
 
-                if (limitPriceNum > 1000000) {
+                if (limitPriceNum > maxLimitPrice) {
                   return (
                     <div className="mt-2 p-3 bg-red-900/20 border border-red-600/50 rounded">
-                      <p className="text-red-400 text-sm font-medium">Price Too High</p>
+                      <p className="text-red-400 text-sm font-medium">
+                        {pricePerVt ? 'Price Too Low' : `Too Many VT per 1 ${currencyLabel}`}
+                      </p>
                       <p className="text-red-300/90 text-xs mt-1">
-                        This equals {limitPriceNum.toLocaleString()} VT per 1 ETH. The maximum is 1,000,000 VT per 1
-                        ETH.
+                        This equals {limitPriceNum.toLocaleString()} VT per 1 {currencyLabel}. The maximum is{' '}
+                        {maxLimitPrice.toLocaleString()} VT per 1 {currencyLabel}
+                        {pricePerVt &&
+                          ` (lowest price: ${+(1 / maxLimitPrice).toPrecision(3)} ${currencyLabel} per VT)`}
+                        .
                       </p>
                     </div>
                   );
