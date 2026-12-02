@@ -5,6 +5,7 @@ import EvmSwapAction from './EvmSwapAction';
 import EvmNftSellOfferAction from './EvmNftSellOfferAction';
 import EvmNftBuyAction from './EvmNftBuyAction';
 
+import { useNftMarketplaceEnabled } from '@/hooks/useNftMarketplace';
 import { LavaSteelSelect } from '@/components/shared/LavaSelect.jsx';
 import { UnlistAction } from '@/components/modals/CreateProposalModal/MarketActions/UnlistAction.jsx';
 import { UpdateListingAction } from '@/components/modals/CreateProposalModal/MarketActions/UpdateListingAction.jsx';
@@ -29,7 +30,8 @@ const evmNftMarketOptions = [
 ];
 
 export const MarketActions = ({ vault, vaultId, assetsWhitelist, onDataChange, error, isEvmVault }) => {
-  const evmNftEnabled = isEvmVault && vault?.vaultArchetype !== 'index_weighted';
+  const nftMarketplaceEnabled = useNftMarketplaceEnabled(vault);
+  const evmNftEnabled = isEvmVault && nftMarketplaceEnabled;
   const marketOptions = isEvmVault
     ? [...evmMarketOptions, ...(evmNftEnabled ? evmNftMarketOptions : [])]
     : cardanoMarketOptions;

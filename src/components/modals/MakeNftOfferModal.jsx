@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
-import { formatEther, parseEther } from 'viem';
+import { formatEther, maxUint256, parseEther } from 'viem';
 import { useSignTypedData } from 'wagmi';
 import { readContract } from 'wagmi/actions';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -117,13 +117,15 @@ export const MakeNftOfferModal = ({ isOpen, onClose, vault, nftContract, tokenId
       });
       // Seaport allowance is shared by all of the buyer's offers: add this offer on top instead of
       // overwriting it, or earlier offers would silently become unfillable.
-      const required = allowance + priceWei;
-      await writeAndWait({
-        address: config.weth,
-        abi: WETH_ABI,
-        functionName: 'approve',
-        args: [config.seaport, required],
-      });
+      // An existing unlimited approval already covers it, and adding to it would overflow uint256.
+      if (allowance < maxUint256 - priceWei) {
+        await writeAndWait({
+          address: config.weth,
+          abi: WETH_ABI,
+          functionName: 'approve',
+          args: [config.seaport, allowance + priceWei],
+        });
+      }
 
       setStep('sign');
       const counter = await readContract(wagmiConfig, {

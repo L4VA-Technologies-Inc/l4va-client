@@ -16,6 +16,7 @@ import { useEvmSelfCancel } from '@/hooks/useEvmSelfCancel';
 import { WithdrawContributionButton } from '@/components/vault-profile/EvmMyContributions';
 import { MakeNftOfferModal } from '@/components/modals/MakeNftOfferModal.jsx';
 import { NftMarketApiProvider } from '@/services/api/nft-market';
+import { useNftMarketplaceEnabled } from '@/hooks/useNftMarketplace';
 
 const StatBadge = ({ icon: Icon, label, value }) => (
   <div className="flex items-center gap-3 px-4 py-3 rounded-xl border border-steel-800 w-full md:w-auto">
@@ -38,8 +39,9 @@ const VaultContributedAssetsList = ({ vault }) => {
   const policyLabel = isRobinhoodVault ? 'Contract' : 'Policy ID';
   // Robinhood NFT marketplace: anyone can offer on an NFT the vault holds once it is locked.
   const [offerAsset, setOfferAsset] = useState(null);
+  const nftMarketplaceEnabled = useNftMarketplaceEnabled(vault);
   const canOffer = asset =>
-    isRobinhoodVault &&
+    nftMarketplaceEnabled &&
     ['locked', 'govern'].includes(vault?.vaultStatus) &&
     String(asset?.type).toLowerCase() === 'nft' &&
     asset?.status !== 'distributed' &&
@@ -48,7 +50,7 @@ const VaultContributedAssetsList = ({ vault }) => {
   const { data: boughtNfts = [] } = useQuery({
     queryKey: ['bought-nfts', vault?.id],
     queryFn: () => NftMarketApiProvider.getBoughtNfts(vault.id),
-    enabled: isRobinhoodVault && !!vault?.id,
+    enabled: nftMarketplaceEnabled && !!vault?.id,
   });
 
   const [appliedFilters, setAppliedFilters] = useState({
