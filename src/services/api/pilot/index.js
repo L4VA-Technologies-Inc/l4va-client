@@ -34,6 +34,11 @@ export class PilotApiProvider {
     return axiosInstance.post(`${BASE}/proposals/${id}/vote`, { support });
   }
 
+  /** status: confirmed | pending | expired (expired = never landed, safe to retry). */
+  static txStatus(hash, validToMs) {
+    return axiosInstance.get(`${BASE}/vault/tx/${hash}`, { params: { validTo: validToMs } });
+  }
+
   static submit({ txCbor, witness }) {
     return axiosInstance.post(`${BASE}/vault/submit`, { txCbor, witness });
   }

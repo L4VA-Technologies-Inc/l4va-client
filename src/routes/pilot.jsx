@@ -88,8 +88,7 @@ const TradeForm = ({ kind, vault, onSubmit, busy, disabled }) => {
 
 function PilotVaultPage() {
   const { data: vault, isLoading, error } = usePilotVault();
-  const { status, buy, redeem } = usePilotTrade();
-  const [lastTx, setLastTx] = useState(null);
+  const { status, tx, buy, redeem, retry } = usePilotTrade();
 
   if (isLoading) {
     return (
@@ -106,10 +105,10 @@ function PilotVaultPage() {
   const paused = pausedUntil > Date.now();
   const unavailable = !vault || paused || closed;
   const busy = status !== 'idle';
-  const onDone = r => {
-    if (r?.txHash) setLastTx(r.txHash);
-    return r;
-  };
+  // Clear the form only once the tx is in a block.
+  const onDone = r => (r?.state === 'confirmed' ? r : null);
+  const txUrl = hash =>
+    `https://${import.meta.env.VITE_CARDANO_NETWORK === 'mainnet' ? '' : 'preprod.'}cardanoscan.io/transaction/${hash}`;
 
   return (
     <div className="container mx-auto max-w-5xl px-4 py-10">
@@ -175,15 +174,44 @@ function PilotVaultPage() {
             />
           </div>
 
-          {lastTx && (
-            <a
-              className="mt-6 inline-flex items-center gap-1 text-sm text-orange-400 hover:underline"
-              href={`https://${import.meta.env.VITE_CARDANO_NETWORK === 'mainnet' ? '' : 'preprod.'}cardanoscan.io/transaction/${lastTx}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Last transaction <ExternalLink size={14} />
-            </a>
+          {tx && (
+            <div className="mt-6 flex flex-wrap items-center gap-3 rounded-xl border border-steel-750 bg-steel-850 p-4 text-sm">
+              {tx.state === 'pending' && (
+                <>
+                  <Spinner />
+                  <span className="text-dark-100">
+                    {tx.kind === 'buy' ? 'Purchase' : 'Redeem'} submitted, waiting for a block…
+                  </span>
+                </>
+              )}
+              {tx.state === 'confirmed' && (
+                <span className="text-green-400">{tx.kind === 'buy' ? 'Purchase' : 'Redeem'} confirmed.</span>
+              )}
+              {tx.state === 'expired' && (
+                <>
+                  <span className="text-yellow-200">
+                    The transaction expired before it reached a block (the price is only valid for a short time).
+                    Nothing was charged.
+                  </span>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={retry}
+                    className="rounded-lg bg-orange-500 px-3 py-1.5 font-semibold text-white hover:bg-orange-600 disabled:opacity-50"
+                  >
+                    Try again with a new price
+                  </button>
+                </>
+              )}
+              <a
+                className="inline-flex items-center gap-1 text-orange-400 hover:underline"
+                href={txUrl(tx.txHash)}
+                target="_blank"
+                rel="noreferrer"
+              >
+                View transaction <ExternalLink size={14} />
+              </a>
+            </div>
           )}
 
           <PilotGovernance />

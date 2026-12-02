@@ -32,11 +32,20 @@ export const usePilotVault = () =>
     retry: 1,
   });
 
-/** Build -> sign in the wallet (partial) -> submit through the API. */
+const POLL_MS = 6000;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/**
+ * Build -> sign in the wallet (partial) -> submit through the API -> wait for the chain.
+ * A tx only counts once it is in a block: it can expire unseen when its short price window
+ * passes, and then the user is told nothing was charged and can retry with a fresh price.
+ */
 export const usePilotTrade = () => {
   const wallet = useWallet();
   const queryClient = useQueryClient();
   const [status, setStatus] = useState('idle');
+  // { kind, amount, txHash, validToMs, state: 'pending' | 'confirmed' | 'expired' }
+  const [tx, setTx] = useState(null);
 
   const run = useCallback(
     async (kind, amount) => {
@@ -46,6 +55,7 @@ export const usePilotTrade = () => {
       }
       try {
         setStatus('building');
+        setTx(null);
         const address = await wallet.handler.getChangeAddressBech32();
         const build = kind === 'buy' ? PilotApiProvider.buildBuy : PilotApiProvider.buildRedeem;
         const { data: built } = await build({ address, amount: amount.toString() });
@@ -53,12 +63,34 @@ export const usePilotTrade = () => {
         setStatus('signing');
         const witness = await wallet.handler.signTx(built.txCbor, true);
         if (!witness) throw new Error('Signing was cancelled');
+        if (Date.now() > built.validToMs - 3000) {
+          throw new Error('The price expired while signing. Nothing was charged, please try again.');
+        }
 
         setStatus('submitting');
         const { data } = await PilotApiProvider.submit({ txCbor: built.txCbor, witness });
-        toast.success(kind === 'buy' ? 'Purchase submitted' : 'Redeem submitted');
-        setTimeout(() => queryClient.invalidateQueries({ queryKey: ['catalyst-pilot', 'vault'] }), 20000);
-        return { txHash: data.txHash, quote: built.quote };
+        const current = { kind, amount, txHash: data.txHash, validToMs: built.validToMs, state: 'pending' };
+        setTx(current);
+
+        setStatus('confirming');
+        for (;;) {
+          await sleep(POLL_MS);
+          let state;
+          try {
+            state = (await PilotApiProvider.txStatus(data.txHash, built.validToMs)).data.status;
+          } catch {
+            continue; // transient lookup error: keep waiting
+          }
+          if (state === 'pending') continue;
+          setTx({ ...current, state });
+          if (state === 'confirmed') {
+            toast.success(kind === 'buy' ? 'Purchase confirmed' : 'Redeem confirmed');
+            queryClient.invalidateQueries({ queryKey: ['catalyst-pilot', 'vault'] });
+          } else {
+            toast.error('The transaction expired before it reached a block. Nothing was charged.');
+          }
+          return { txHash: data.txHash, quote: built.quote, state };
+        }
       } catch (err) {
         toast.error(errorText(err));
         return null;
@@ -71,7 +103,9 @@ export const usePilotTrade = () => {
 
   return {
     status,
+    tx,
     buy: amountUsdcx => run('buy', amountUsdcx),
     redeem: amountVt => run('redeem', amountVt),
+    retry: () => tx && run(tx.kind, tx.amount),
   };
 };
