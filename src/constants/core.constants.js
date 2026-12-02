@@ -56,3 +56,6 @@ export const NETWORK_TYPES = {
   TESTNET_ON_MAINNET: 'testnet_on_mainnet',
   WALLET_NOT_WHITELISTED: 'wallet_not_whitelisted',
 };
+
+/** React Query key for the count of unread support replies (Support button badge). */
+export const SUPPORT_UNREAD_QUERY_KEY = ['support', 'unread'];
