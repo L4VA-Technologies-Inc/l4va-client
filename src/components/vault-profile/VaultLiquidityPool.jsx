@@ -341,12 +341,8 @@ export const VaultLiquidityPool = ({ vault }) => {
       {hasPositions && lp.status === 'provided' && (
         <div className="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-4">
           <Stat label={`Price / ${ticker}`} value={priceLabel} unit={currency === 'eth' ? 'ETH' : undefined} />
-          <Stat label="TVL" value={money(poolValue)} />
           <div title="Trading fees earned by all positions and not yet collected" className="min-w-0">
             <Stat label="Fees earned" value={Number.isFinite(poolFees) ? money(poolFees) : '—'} />
-          </div>
-          <div title="Share of the raise that went into this pool" className="min-w-0">
-            <Stat label="LP allocation" value={`${vault.liquidityPoolContribution}%`} />
           </div>
         </div>
       )}
