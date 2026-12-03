@@ -135,8 +135,8 @@ const ValueCell = ({ p, money, ticker, align = 'right' }) => {
   return (
     <div className={align === 'right' ? 'text-right' : ''}>
       <p className="font-semibold">{money(total)}</p>
-      {fees !== null && fees > 0 && (
-        <p className="text-[11px] text-emerald-400" title={feesTitle(p, ticker)}>
+      {fees !== null && (
+        <p className={`text-[11px] ${fees > 0 ? 'text-emerald-400' : 'text-dark-100'}`} title={feesTitle(p, ticker)}>
           +{money(fees)} fees
         </p>
       )}
@@ -173,8 +173,10 @@ const PoolPositions = ({ positions, ticker, money, positionsUrl, account }) => {
         </p>
       </div>
 
+      {positions.length === 0 && <p className="text-sm text-dark-100">No liquidity in the pool right now.</p>}
+
       {/* Desktop */}
-      <table className="hidden w-full table-fixed text-sm md:table">
+      <table className={`hidden w-full table-fixed text-sm ${positions.length ? 'md:table' : ''}`}>
         <thead>
           <tr className="text-left text-[11px] uppercase tracking-wider text-dark-100">
             <th className="w-[34%] pb-2 font-semibold">Owner</th>
@@ -292,23 +294,25 @@ export const VaultLiquidityPool = ({ vault }) => {
 
   return (
     <section className="mb-8 space-y-5 rounded-xl border border-steel-800 p-5 md:p-6">
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div className="flex items-center gap-2">
-          <Droplets className="h-5 w-5 text-orange-500" />
-          <h3 className="font-russo text-lg uppercase">Liquidity pool</h3>
-          <span className="text-xs text-dark-100">
-            {ticker} / ETH · {vault.liquidityPoolContribution}% LP
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <div className="flex items-center gap-2">
+            <Droplets className="h-5 w-5 shrink-0 text-orange-500" />
+            <h3 className="font-russo text-lg uppercase">Liquidity pool</h3>
+          </div>
+          <p className="flex flex-wrap items-center gap-x-1 text-xs text-dark-100">
+            {ticker} / ETH
             {lp.protocol && ` · Uniswap ${isV4 ? 'v4' : 'V2'}`}
             {feeTier && ` · ${feeTier} fee`}
-            {hasPositions && lp.status === 'provided' && priceLabel && (
+            {isV4 && lp.poolId && (
               <>
-                {` · ${priceLabel}${currency === 'eth' ? ' ETH' : ''} / ${ticker} · TVL ${money(poolValue)}`}
-                {poolFees > 0 && ` · Fees earned ${money(poolFees)}`}
+                {' · '}
+                <CopyId value={lp.poolId} />
               </>
             )}
-          </span>
+          </p>
         </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-x-4 gap-y-1 text-sm">
           {link && (
             <a
               href={link.href}
@@ -325,7 +329,7 @@ export const VaultLiquidityPool = ({ vault }) => {
               href={poolUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-1 text-dark-100 hover:text-white"
+              className="flex items-center gap-1 whitespace-nowrap text-dark-100 hover:text-white"
             >
               View pool
               <ExternalLink className="h-4 w-4" />
@@ -334,10 +338,17 @@ export const VaultLiquidityPool = ({ vault }) => {
         </div>
       </div>
 
-      {isV4 && lp.poolId && (
-        <p className="flex items-center gap-2 text-xs text-dark-100">
-          Pool ID <CopyId value={lp.poolId} />
-        </p>
+      {hasPositions && lp.status === 'provided' && (
+        <div className="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-4">
+          <Stat label={`Price / ${ticker}`} value={priceLabel} unit={currency === 'eth' ? 'ETH' : undefined} />
+          <Stat label="TVL" value={money(poolValue)} />
+          <div title="Trading fees earned by all positions and not yet collected" className="min-w-0">
+            <Stat label="Fees earned" value={Number.isFinite(poolFees) ? money(poolFees) : '—'} />
+          </div>
+          <div title="Share of the raise that went into this pool" className="min-w-0">
+            <Stat label="LP allocation" value={`${vault.liquidityPoolContribution}%`} />
+          </div>
+        </div>
       )}
 
       {lp.status === 'provided' ? (
