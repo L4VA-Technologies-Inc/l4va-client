@@ -15,6 +15,10 @@ export class CoreConfigProvider {
     return '/api/v1/support/ticket';
   }
 
+  static supportUnread() {
+    return '/api/v1/support/unread';
+  }
+
   static supportTicketMessages(ticketId) {
     return `/api/v1/support/ticket/${ticketId}/messages`;
   }

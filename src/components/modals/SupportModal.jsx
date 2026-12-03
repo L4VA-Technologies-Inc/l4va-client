@@ -10,6 +10,7 @@ import { useModalControls } from '@/lib/modals/modal.context';
 import { useAuth } from '@/lib/auth/auth';
 import { useNetwork } from '@/hooks/useNetwork';
 import { CoreApiProvider } from '@/services/api/core';
+import { SUPPORT_UNREAD_QUERY_KEY } from '@/constants/core.constants';
 import {
   CHAT_OTHER_TEXT,
   CHAT_USER_BUBBLE,
@@ -100,7 +101,11 @@ export const SupportModal = ({ initialMessage = '' } = {}) => {
   const [startingNew, setStartingNew] = useState(false);
   const listRef = useRef(null);
 
-  const { data: ticket, isLoading } = useQuery({
+  const {
+    data: ticket,
+    isLoading,
+    dataUpdatedAt,
+  } = useQuery({
     queryKey: SUPPORT_TICKET_QUERY_KEY,
     queryFn: async () => (await CoreApiProvider.getSupportTicket()).data.ticket,
     enabled: isAuthenticated,
@@ -108,6 +113,11 @@ export const SupportModal = ({ initialMessage = '' } = {}) => {
     refetchIntervalInBackground: false,
     staleTime: 0,
   });
+
+  // Fetching the chat marks it read on the API, so the Support button's badge clears right away.
+  useEffect(() => {
+    if (dataUpdatedAt) queryClient.setQueryData(SUPPORT_UNREAD_QUERY_KEY, 0);
+  }, [dataUpdatedAt, queryClient]);
 
   // A prepared message after a closed chat goes straight to a new chat (the API opens a new ticket).
   // Must come after the query: `ticket` is read here.

@@ -31,6 +31,7 @@ const SOURCE_LABEL = {
 const OVERVIEW_LABEL = {
   mcap: 'Mcap',
   fdv: 'FDV',
+  fdv_tvl: 'FDV/NAV',
   liquidity: 'Liquidity',
   holders: 'Holders',
   volume: '24h Vol',
@@ -46,6 +47,12 @@ const AMOUNT_KEYS = {
   liquidity: { usd: 'liquidity_usd', eth: 'liquidity_eth', ada: 'liquidity_ada' },
   high: { usd: 'high_24h', eth: 'high_24h_eth', ada: 'high_24h_ada' },
   low: { usd: 'low_24h', eth: 'low_24h_eth', ada: 'low_24h_ada' },
+};
+
+const formatFdvTvl = value => {
+  const n = Number(value);
+  if (value == null || value === '' || Number.isNaN(n) || n <= 0) return '—';
+  return n < 0.01 ? '< 0.01' : n.toFixed(2);
 };
 
 const formatChange = value => {
@@ -128,7 +135,7 @@ export const TokenDetailPage = ({ tokenId }) => {
   const positive = (changePct ?? 0) >= 0;
   // Thin pools give a noisy, easily-moved price; flag it like Uniswap does.
   const lowConfidence =
-    token?.source !== 'vault' && token?.liquidity_usd != null && Number(token.liquidity_usd) < 10000;
+    token?.chart_kind !== 'nav' && token?.liquidity_usd != null && Number(token.liquidity_usd) < 10000;
 
   const fmt = (field, opts) =>
     formatTokenMoney(pickTokenAmount(token, pickByCurrency, AMOUNT_KEYS[field]), currency, currencySymbol, opts);
@@ -195,6 +202,9 @@ export const TokenDetailPage = ({ tokenId }) => {
 
   const chartLoading = chartQuery.isLoading || (chartQuery.isFetching && !ohlcvData.length);
   const stats = (token.overview_fields || []).map(field => {
+    if (field === 'fdv_tvl') {
+      return { label: OVERVIEW_LABEL.fdv_tvl, value: formatFdvTvl(token.fdv_tvl) };
+    }
     if (field === 'holders') {
       return {
         label: OVERVIEW_LABEL.holders,
@@ -354,11 +364,24 @@ export const TokenDetailPage = ({ tokenId }) => {
                   {fmt('price', { price: true })}
                 </span>
                 <span
-                  className={clsx('text-sm font-medium tabular-nums', positive ? 'text-emerald-400' : 'text-rose-400')}
+                  className={clsx(
+                    'inline-flex items-center gap-1 text-sm font-medium tabular-nums',
+                    positive ? 'text-emerald-400' : 'text-rose-400'
+                  )}
                 >
-                  {chartDelta && Math.abs(chartDelta.pct) < 0.005 && chartDelta.pct !== 0
-                    ? `${positive ? '+' : '-'}<0.01%`
-                    : formatChange(changePct)}
+                  {changePct != null && Number(changePct) !== 0 && (
+                    <span className="text-[10px]">{positive ? '▲' : '▼'}</span>
+                  )}
+                  {chartDelta && chartDelta.abs !== 0 && (
+                    <span>{formatUsdPriceAsCurrency(Math.abs(chartDelta.abs))}</span>
+                  )}
+                  <span>
+                    {chartDelta && chartDelta.abs !== 0 ? '(' : ''}
+                    {chartDelta && Math.abs(chartDelta.pct) < 0.005 && chartDelta.pct !== 0
+                      ? '<0.01%'
+                      : formatChange(chartDelta && chartDelta.abs !== 0 ? Math.abs(changePct) : changePct)}
+                    {chartDelta && chartDelta.abs !== 0 ? ')' : ''}
+                  </span>
                 </span>
                 {lowConfidence && (
                   <span
