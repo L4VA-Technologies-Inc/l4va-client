@@ -177,6 +177,12 @@ const SummaryCardSkeleton = ({ title }) => (
   </SummaryCard>
 );
 
+const formatFdvTvl = value => {
+  const n = Number(value);
+  if (value == null || value === '' || Number.isNaN(n) || n <= 0) return '—';
+  return n < 0.01 ? '< 0.01' : n.toFixed(2);
+};
+
 const TokenTableRowSkeleton = () => (
   <tr className="bg-steel-850 border-b border-steel-750 last:border-b-0">
     <td className="px-4 py-4">
@@ -194,7 +200,7 @@ const TokenTableRowSkeleton = () => (
         <Bone className="h-3 w-10" />
       </div>
     </td>
-    {Array.from({ length: 5 }, (_, i) => (
+    {Array.from({ length: 6 }, (_, i) => (
       <td key={i} className="px-4 py-4">
         <Bone className="h-4 w-16" />
       </td>
@@ -478,6 +484,7 @@ export const TokensPage = () => {
               <th className="px-4 py-3 font-medium">Name</th>
               <th className="px-4 py-3 font-medium">Price / %Δ</th>
               <th className="px-4 py-3 font-medium">FDV</th>
+              <th className="px-4 py-3 font-medium">FDV/NAV</th>
               {!isRobinhood && <th className="px-4 py-3 font-medium">Vol</th>}
               <th className="px-4 py-3 font-medium">{isRobinhood ? 'Liquidity' : 'Last 24h'}</th>
               <th className="px-4 py-3 font-medium">{isRobinhood ? 'Holders' : '24h Range'}</th>
@@ -522,6 +529,7 @@ export const TokensPage = () => {
                       <ChangeText value={token.change_24h} className="text-xs tabular-nums" />
                     </td>
                     <td className="px-4 py-4 text-sm text-white tabular-nums">{formatTokenField(token, 'fdv')}</td>
+                    <td className="px-4 py-4 text-sm text-white tabular-nums">{formatFdvTvl(token.fdv_tvl)}</td>
                     {!isRobinhood && (
                       <td className="px-4 py-4 text-sm text-white tabular-nums">{formatTokenField(token, 'volume')}</td>
                     )}

@@ -82,6 +82,13 @@ const COLLAPSED_ROWS = 5;
  * Every live position in the v4 pool (vault and other LPs), share by value. Voting and payouts
  * count only the VT inside a position, so an ETH-only (out-of-range) position has no vote.
  */
+const hasFees = p => p.feesValueNative !== null && p.feesValueNative !== undefined;
+
+const feesTitle = (p, ticker) =>
+  hasFees(p)
+    ? `Uncollected trading fees: ${formatAmount(p.feesVt, 2)} ${ticker} + ${formatAmount(p.feesNative)} ETH (since the last collect or liquidity change)`
+    : 'Fees could not be read';
+
 const PoolPositions = ({ positions, ticker, money, positionsUrl, account }) => {
   const [expanded, setExpanded] = useState(false);
   const me = account?.toLowerCase();
@@ -102,13 +109,20 @@ const PoolPositions = ({ positions, ticker, money, positionsUrl, account }) => {
         </p>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[520px] text-sm">
+        <table className="w-full min-w-[680px] text-sm">
           <thead>
             <tr className="text-left text-[11px] uppercase tracking-wider text-dark-100">
               <th className="pb-2 font-semibold">Owner</th>
               <th className="pb-2 text-right font-semibold">{ticker}</th>
               <th className="pb-2 text-right font-semibold">ETH</th>
               <th className="pb-2 text-right font-semibold">Value</th>
+              <th
+                className="pb-2 text-right font-semibold"
+                title="Trading fees earned and not yet collected, valued at the pool price"
+              >
+                Fees
+              </th>
+              <th className="pb-2 text-right font-semibold">Total</th>
               <th className="pb-2 text-right font-semibold">Share</th>
             </tr>
           </thead>
@@ -153,6 +167,12 @@ const PoolPositions = ({ positions, ticker, money, positionsUrl, account }) => {
                 <td className="py-2 text-right">{formatAmount(p.vt, 2)}</td>
                 <td className="py-2 text-right">{formatAmount(p.native)}</td>
                 <td className="py-2 text-right">{money(p.valueNative)}</td>
+                <td className="py-2 text-right text-emerald-400" title={feesTitle(p, ticker)}>
+                  {hasFees(p) ? `+${money(p.feesValueNative)}` : '—'}
+                </td>
+                <td className="py-2 text-right">
+                  {hasFees(p) ? money(Number(p.valueNative) + Number(p.feesValueNative)) : money(p.valueNative)}
+                </td>
                 <td className="py-2 text-right">{p.sharePct === null ? '—' : `${formatAmount(p.sharePct, 2)}%`}</td>
               </tr>
             ))}
@@ -224,6 +244,14 @@ export const VaultLiquidityPool = ({ vault }) => {
       ? Number(lp.reserveNative) * 2
       : null;
   const vaultValue = hasPositions ? Number(lp.vaultValueNative) / 1e18 : vaultNative === null ? null : vaultNative * 2;
+  const numOrNull = v => (v === null || v === undefined || !Number.isFinite(Number(v)) ? null : Number(v));
+  const vaultFees = hasPositions ? numOrNull(lp.vaultFeesValueNative) : null;
+  const poolFees = hasPositions ? numOrNull(lp.totalFeesValueNative) : null;
+  const feesBreakdown =
+    vaultFees === null
+      ? '—'
+      : `${formatAmount(lp.vaultFeesVt, 2)} ${ticker} + ${formatAmount(lp.vaultFeesNative, 6)} ETH`;
+  const feeTier = lp.feeTier ? `${Number(lp.feeTier) / 10000}%` : '—';
   const positionsUrl = lp.positionManager
     ? getAddressUrl(lp.positionManager, ChainType.ROBINHOOD).replace('/address/', '/token/')
     : null;
@@ -291,6 +319,25 @@ export const VaultLiquidityPool = ({ vault }) => {
                 <Stat label="Share of pool" value={share === null ? '—' : `${formatAmount(share, 2)}%`} />
               </StatGroup>
             </>
+          )}
+          {hasPositions && (
+            <StatGroup title="Vault position" hint="Liquidity + uncollected trading fees">
+              <Stat label="Liquidity value" value={money(vaultValue)} />
+              <Stat label="Fees earned" value={vaultFees === null ? '—' : `+${money(vaultFees)}`} />
+              <Stat
+                label="Total"
+                value={vaultFees === null || vaultValue === null ? money(vaultValue) : money(vaultValue + vaultFees)}
+              />
+              <Stat label="Fees" value={feesBreakdown} />
+            </StatGroup>
+          )}
+          {hasPositions && (
+            <StatGroup title="Pool" hint="All liquidity providers">
+              <Stat label="TVL" value={money(poolValue)} />
+              <Stat label="Fees earned (all LPs)" value={poolFees === null ? '—' : `+${money(poolFees)}`} />
+              <Stat label="Vault share" value={share === null ? '—' : `${formatAmount(share, 2)}%`} />
+              <Stat label="Fee tier" value={feeTier} />
+            </StatGroup>
           )}
           {hasPositions && (
             <PoolPositions
