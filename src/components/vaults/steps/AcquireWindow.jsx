@@ -218,18 +218,18 @@ export const AcquireWindow = ({
                   }
                 }}
                 hint={
-                  data.liquidityPoolContribution > 0
+                  data.liquidityPoolContribution > 0 && !isRobinHood
                     ? `${minAcquireThresholdRangeHint} ${optionalWord} Vault locks only if at least this much ${assetSymbol} is acquired. With ${data.liquidityPoolContribution}% LP Contribution, both this threshold and the LP liquidity minimum must be met, or the vault fails and all ${assetSymbol} is refunded.`
                     : `${minAcquireThresholdRangeHint} ${optionalWord} Vault locks only if at least this much ${assetSymbol} is acquired. If not set, any acquired ${assetSymbol} can lock the vault. If none is acquired, the vault fails and all ${assetSymbol} is refunded.`
                 }
               />
             )}
-            {data.liquidityPoolContribution > 0 && (
+            {data.liquidityPoolContribution > 0 && !isRobinHood && (
               <p className="text-orange-500 mt-2 text-sm">
                 Warning. With {data.liquidityPoolContribution}% LP Contribution, your vault has TWO thresholds that must
                 be met:
                 <br />
-                1. Your minimum {assetSymbol} {isRobinHood ? 'raise' : 'threshold (if set)'}
+                1. Your minimum {assetSymbol} threshold (if set)
                 <br />
                 2. LP minimum liquidity requirement (calculated automatically)
                 <br />
