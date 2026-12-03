@@ -213,6 +213,9 @@ export const VaultGovernance = ({ vault }) => {
     setSelectedProposal(null);
   };
 
+  // Vaults with 0% tokens for acquirers skip the Acquire phase and lock straight after Contribution.
+  const hasAcquirePhase = Number(vault.tokensForAcquires) > 0;
+
   const LockedStatus = () => (
     <div className="flex flex-col items-center justify-center text-center py-12">
       <div className="relative mb-6 flex items-center justify-center">
@@ -223,9 +226,11 @@ export const VaultGovernance = ({ vault }) => {
           <Lock className="h-7 w-7 text-[#7fe36e]" strokeWidth={1.75} />
         </div>
       </div>
-      <h2 className="text-xl font-semibold">Governance unlocks after Acquire</h2>
+      <h2 className="text-xl font-semibold">Governance unlocks after {hasAcquirePhase ? 'Acquire' : 'Contribution'}</h2>
       <p className="mt-2 max-w-[360px] text-sm text-dark-100">
-        Proposals and voting become available once the vault is locked.
+        {hasAcquirePhase
+          ? 'Proposals and voting become available once the Acquire phase ends and the vault is locked.'
+          : 'This vault has no Acquire phase. Proposals and voting become available once Contribution ends and the vault is locked.'}
       </p>
     </div>
   );
