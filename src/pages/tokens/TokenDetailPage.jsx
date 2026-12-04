@@ -379,7 +379,9 @@ export const TokenDetailPage = ({ tokenId }) => {
                     {chartDelta && chartDelta.abs !== 0 ? '(' : ''}
                     {chartDelta && Math.abs(chartDelta.pct) < 0.005 && chartDelta.pct !== 0
                       ? '<0.01%'
-                      : formatChange(chartDelta && chartDelta.abs !== 0 ? Math.abs(changePct) : changePct)}
+                      : chartDelta && chartDelta.abs !== 0
+                        ? `${Math.abs(changePct).toFixed(2)}%`
+                        : formatChange(changePct)}
                     {chartDelta && chartDelta.abs !== 0 ? ')' : ''}
                   </span>
                 </span>
