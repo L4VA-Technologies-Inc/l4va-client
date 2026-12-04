@@ -26,6 +26,11 @@ import { VaultSkeleton } from './VaultSkeleton';
 import { formatDateWithTime, formatDateTime } from '@/utils/core.utils';
 import { ChainType, ProposalTypeLabels } from '@/utils/types';
 import { ProposalOutcome } from '@/components/modals/CreateProposalModal/ProposalOutcome.jsx';
+import {
+  buildCardanoTerminationSteps,
+  buildEvmTerminationSteps,
+  TERMINATION_OUTCOME_SUMMARY,
+} from '@/components/modals/CreateProposalModal/terminationOutcome.js';
 import { buildEvmOutcome } from '@/components/modals/CreateProposalModal/acquireExpansionOutcome.js';
 import {
   useBuildVoteFeePayment,
@@ -858,9 +863,25 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
           {acquireExpansionOutcome && (
             <div className={`order-4 ${showResultsPanel ? '' : 'hidden'}`}>
               <ProposalOutcome
+                defaultCollapsed
                 storageKey="acquire-expansion"
                 summary={acquireExpansionOutcome.summary}
                 steps={acquireExpansionOutcome.steps}
+              />
+            </div>
+          )}
+          {/* Before the vote is decided, say what a passed termination will do. Afterwards the timeline shows it. */}
+          {isTermination && (proposalInfo.status === 'active' || proposalInfo.status === 'upcoming') && (
+            <div className="order-4">
+              <ProposalOutcome
+                defaultCollapsed
+                storageKey="proposal-page-termination"
+                summary={TERMINATION_OUTCOME_SUMMARY}
+                steps={
+                  proposalInfo?.vault?.chainType === ChainType.ROBINHOOD
+                    ? buildEvmTerminationSteps()
+                    : buildCardanoTerminationSteps()
+                }
               />
             </div>
           )}
