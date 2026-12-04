@@ -98,6 +98,8 @@ export const VaultGovernance = ({ vault }) => {
   const [activeTab, setActiveTab] = useState('All');
   const [page, setPage] = useState(1);
   const [selectedProposal, setSelectedProposal] = useState(null);
+  // Option picked on the list card, preselected on the proposal page (still needs confirming there).
+  const [initialVote, setInitialVote] = useState(null);
   const [deletingProposalId, setDeletingProposalId] = useState(null);
   const { user } = useAuth();
   const { openModal } = useModalControls();
@@ -201,11 +203,12 @@ export const VaultGovernance = ({ vault }) => {
     return false;
   });
 
-  const handleOpenProposalInfo = proposal => {
+  const handleOpenProposalInfo = (proposal, vote) => {
     if (!user) {
       openModal('LoginModal');
       return;
     }
+    setInitialVote(vote ?? null);
     setSelectedProposal(proposal.id);
   };
 
@@ -280,7 +283,7 @@ export const VaultGovernance = ({ vault }) => {
             >
               <ArrowLeft className="w-4 h-4" /> Back to Proposals
             </button>
-            <ProposalInfo proposalId={selectedProposal} />
+            <ProposalInfo proposalId={selectedProposal} initialVote={initialVote} />
           </div>
         ) : (
           <>
@@ -393,7 +396,7 @@ export const VaultGovernance = ({ vault }) => {
                                 label="Yes, pass this Proposal"
                                 canVote
                                 isSelected={false}
-                                onClick={() => handleOpenProposalInfo(proposal)}
+                                onClick={() => handleOpenProposalInfo(proposal, 'yes')}
                               />
                               <VoteButton
                                 voteType="no"
@@ -401,7 +404,7 @@ export const VaultGovernance = ({ vault }) => {
                                 label="No, do not pass this Proposal"
                                 canVote
                                 isSelected={false}
-                                onClick={() => handleOpenProposalInfo(proposal)}
+                                onClick={() => handleOpenProposalInfo(proposal, 'no')}
                               />
                               {proposal.abstain ? (
                                 <VoteButton
@@ -410,7 +413,7 @@ export const VaultGovernance = ({ vault }) => {
                                   label="Do nothing"
                                   canVote
                                   isSelected={false}
-                                  onClick={() => handleOpenProposalInfo(proposal)}
+                                  onClick={() => handleOpenProposalInfo(proposal, 'abstain')}
                                 />
                               ) : null}
                             </div>
