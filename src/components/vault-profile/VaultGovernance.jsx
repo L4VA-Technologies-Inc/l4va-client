@@ -33,6 +33,9 @@ const VOTE_LABELS = { yes: 'Yes', no: 'No', abstain: 'Abstain' };
  */
 const getProposalAction = proposal => {
   if (proposal.status === 'active') {
+    if (!proposal.selectedVote && !proposal.canVote) {
+      return { label: 'View proposal', isPrimary: false, hint: 'See the proposal and the current tally' };
+    }
     return proposal.selectedVote
       ? {
           label: 'View vote',
@@ -319,7 +322,7 @@ export const VaultGovernance = ({ vault }) => {
                     : 'Delete this proposal';
 
                   const action = getProposalAction(proposal);
-                  const needsVote = proposal.status === 'active' && !proposal.selectedVote;
+                  const needsVote = proposal.status === 'active' && !proposal.selectedVote && proposal.canVote;
 
                   return (
                     <div
@@ -373,10 +376,14 @@ export const VaultGovernance = ({ vault }) => {
                                 <Check className="w-3.5 h-3.5" aria-hidden="true" />
                                 You voted {VOTE_LABELS[proposal.selectedVote] ?? proposal.selectedVote}
                               </span>
-                            ) : (
+                            ) : proposal.canVote ? (
                               <span className="inline-flex items-center gap-1 text-yellow-400">
                                 <CircleAlert className="w-3.5 h-3.5" aria-hidden="true" />
                                 You haven&apos;t voted yet
+                              </span>
+                            ) : (
+                              <span className="text-dark-100">
+                                View only: you held no {vault?.vaultTokenTicker || 'vault tokens'} at the snapshot
                               </span>
                             ))}
                         </div>
