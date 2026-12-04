@@ -306,6 +306,25 @@ export const CreateProposalModal = ({ onClose, isOpen, vault }) => {
             market: 'Uniswap',
             assetId: '',
           }));
+          // EVM: sell a vault NFT at a buyer's offer (Seaport)
+        } else if (marketActionType === 'evm_nft_sell_offer') {
+          const o = proposalData.evmNftSellOffer;
+          proposalPayload.marketplaceActions = [
+            { exec: 'NFT_SELL_OFFER', offerId: o?.id, nftContract: o?.nft_contract, tokenId: o?.token_id },
+          ];
+          // EVM: buy a listed NFT (Seaport / OpenSea)
+        } else if (marketActionType === 'evm_nft_buy') {
+          const b = proposalData.evmNftBuy || {};
+          proposalPayload.marketplaceActions = [
+            {
+              exec: 'NFT_BUY',
+              nftContract: b.nftContract,
+              tokenId: b.tokenId,
+              maxPriceWei: b.maxPriceWei,
+              ...(b.listingOrderHash ? { listingOrderHash: b.listingOrderHash } : {}),
+              ...(b.listingOrder ? { listingOrder: b.listingOrder } : {}),
+            },
+          ];
           // EVM: close position proposal
         } else if (marketActionType === 'evm_close_position') {
           const a = proposalData.evmClosePositionAction || {};
