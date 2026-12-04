@@ -105,7 +105,7 @@ export const MarketActions = ({ vault, vaultId, assetsWhitelist, onDataChange, e
         <EvmNftSellOfferAction vault={vault} onDataChange={handleActionDataChange} error={error} />
       )}
       {evmNftEnabled && selectedOption === 'evm_nft_buy' && (
-        <EvmNftBuyAction onDataChange={handleActionDataChange} error={error} />
+        <EvmNftBuyAction vault={vault} onDataChange={handleActionDataChange} error={error} />
       )}
     </div>
   );

@@ -1,16 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
 import { parseEther } from 'viem';
 
+import { NftBuyFeeBreakdown, useNftTradeFees } from '@/components/shared/NftTradeFees';
+
 /**
  * BUY proposal on a Robinhood vault: an OpenSea listing (order hash or listing URL with it) and the
  * most ETH the vault may pay. At execution the backend fetches the listing fresh, checks the price
  * is still within the max and buys it; the NFT is held for the vault until a SELL vote.
  */
-export default function EvmNftBuyAction({ onDataChange, error }) {
+export default function EvmNftBuyAction({ vault, onDataChange, error }) {
   const [listing, setListing] = useState('');
   const [nftContract, setNftContract] = useState('');
   const [tokenId, setTokenId] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
+
+  const validContract = /^0x[0-9a-fA-F]{40}$/.test(nftContract.trim());
+  const { data: fees } = useNftTradeFees(vault?.id, validContract ? nftContract.trim() : undefined);
 
   const parsed = useMemo(() => {
     const raw = listing.trim();
@@ -84,6 +89,12 @@ export default function EvmNftBuyAction({ onDataChange, error }) {
           onChange={e => setMaxPrice(e.target.value.replace(',', '.'))}
         />
       </label>
+      <NftBuyFeeBreakdown
+        className="rounded-lg bg-steel-850 p-3"
+        marketplaceFeeBps={validContract ? fees?.marketplaceFeeBps : undefined}
+        royaltyBps={validContract ? fees?.royaltyBps : undefined}
+        tradeFeeBps={fees?.tradeFeeBps}
+      />
       <p className="text-dark-100">
         The vault pays at most this amount; anything below it stays in the vault. If the listing is gone or more
         expensive at execution, the proposal fails and nothing is spent.

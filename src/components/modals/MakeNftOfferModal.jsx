@@ -6,6 +6,7 @@ import { readContract } from 'wagmi/actions';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { ModalWrapper } from '@/components/shared/ModalWrapper';
+import { NftSaleFeeBreakdown, useNftTradeFees } from '@/components/shared/NftTradeFees';
 import PrimaryButton from '@/components/shared/PrimaryButton';
 import SecondaryButton from '@/components/shared/SecondaryButton';
 import { useEvmTx } from '@/hooks/useEvmTx';
@@ -55,6 +56,7 @@ export const MakeNftOfferModal = ({ isOpen, onClose, vault, nftContract, tokenId
     queryFn: () => NftMarketApiProvider.getMarket(nftContract, tokenId),
     enabled: isOpen && !!nftContract,
   });
+  const { data: fees } = useNftTradeFees(isOpen ? vault?.id : null, nftContract);
   const offersKey = ['nft-offers', vault?.id, nftContract, tokenId];
   const { data: offers = [] } = useQuery({
     queryKey: offersKey,
@@ -237,6 +239,15 @@ export const MakeNftOfferModal = ({ isOpen, onClose, vault, nftContract, tokenId
           />
           {priceWei && <span className="text-dark-100">{pct(floorDiff)}</span>}
         </label>
+
+        {priceWei && (
+          <NftSaleFeeBreakdown
+            className="rounded-lg bg-steel-850 p-3"
+            priceWei={priceWei.toString()}
+            sellerGrossWei={priceWei.toString()}
+            tradeFeeBps={fees?.tradeFeeBps}
+          />
+        )}
 
         <div className="flex flex-col gap-2">
           <span className="text-white/80">Offer valid for</span>

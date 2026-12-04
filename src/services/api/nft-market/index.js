@@ -34,6 +34,14 @@ export class NftMarketApiProvider {
     return data;
   }
 
+  /** Trade fee of the vault and OpenSea fee / royalties of a collection, in bps (null = unknown). */
+  static async getTradeFees(vaultId, nftContract) {
+    const { data } = await axiosInstance.get(`${base}/vaults/${vaultId}/nft-market/fees`, {
+      params: nftContract ? { nftContract } : {},
+    });
+    return data;
+  }
+
   static async getBoughtNfts(vaultId) {
     const { data } = await axiosInstance.get(`${base}/vaults/${vaultId}/bought-nfts`);
     return data;

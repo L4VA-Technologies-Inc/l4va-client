@@ -4,6 +4,7 @@ import { formatUnits } from 'viem';
 
 import { getTransactionUrl } from '@/utils/explorer.utils';
 import { LazyImage } from '@/components/shared/LazyImage';
+import { NftBuyFeeBreakdown, NftSaleFeeBreakdown, useNftTradeFees } from '@/components/shared/NftTradeFees';
 import { formatAdaPrice } from '@/utils/core.utils';
 import { useCurrency } from '@/hooks/useCurrency';
 import { useIndexSupportedAssets, useVaultIndex } from '@/services/api/queries';
@@ -30,8 +31,11 @@ const fmtEthWei = wei => {
 };
 
 /** Robinhood NFT marketplace action (Seaport): sell at a buyer's offer, or buy a listing. */
-const EvmNftActionFields = ({ action }) => {
+const EvmNftActionFields = ({ action, vaultId }) => {
   const isSell = action.exec === 'NFT_SELL_OFFER';
+  // Proposals made before fees were snapshotted carry no tradeFeeBps: show the current one.
+  const { data: fees } = useNftTradeFees(action.tradeFeeBps == null ? vaultId : null);
+  const tradeFeeBps = action.tradeFeeBps ?? fees?.tradeFeeBps;
   const m = action.market;
   return (
     <>
@@ -41,7 +45,6 @@ const EvmNftActionFields = ({ action }) => {
       {isSell ? (
         <>
           <ActionField label="Offer" value={fmtEthWei(action.priceWei)} />
-          <ActionField label="Vault receives (before trade fee)" value={fmtEthWei(action.sellerGrossWei)} />
         </>
       ) : (
         <>
@@ -55,6 +58,24 @@ const EvmNftActionFields = ({ action }) => {
           <ActionField label="Best OpenSea offer (at proposal)" value={fmtEthWei(m.bestOfferWei)} />
         </>
       )}
+      <div>
+        {isSell ? (
+          <NftSaleFeeBreakdown
+            priceWei={action.priceWei}
+            sellerGrossWei={action.sellerGrossWei}
+            marketplaceFeeWei={action.marketplaceFeeWei}
+            royaltyFeeWei={action.royaltyFeeWei}
+            tradeFeeBps={tradeFeeBps}
+          />
+        ) : (
+          <NftBuyFeeBreakdown
+            listingPriceWei={action.listingPriceWei}
+            marketplaceFeeWei={action.marketplaceFeeWei}
+            royaltyFeeWei={action.royaltyFeeWei}
+            tradeFeeBps={tradeFeeBps}
+          />
+        )}
+      </div>
       {action.assetStatus && <ActionField label="Status" className="uppercase" value={action.assetStatus} />}
     </>
   );
@@ -272,7 +293,7 @@ export const MarketplaceActionsList = ({ actions, type = 'marketplace', chainTyp
             <div className="text-sm text-gray-500">Action {index + 1}</div>
             <div className="space-y-2">
               {isEvmNftAction ? (
-                <EvmNftActionFields action={action} />
+                <EvmNftActionFields action={action} vaultId={vaultId} />
               ) : isEvmUniswapSwap ? (
                 <>
                   <ActionField label="Market" value="Uniswap V3 (Robinhood Chain)" />

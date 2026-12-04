@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { formatEther } from 'viem';
 
+import { NftSaleFeeBreakdown, useNftTradeFees } from '@/components/shared/NftTradeFees';
 import { NftMarketApiProvider } from '@/services/api/nft-market';
 
 const fmtEth = wei =>
@@ -19,6 +20,7 @@ export default function EvmNftSellOfferAction({ vault, onDataChange, error }) {
     enabled: !!vault?.id,
   });
 
+  const { data: fees } = useNftTradeFees(vault?.id);
   const selected = useMemo(() => offers.find(o => o.id === offerId) ?? null, [offers, offerId]);
 
   useEffect(() => {
@@ -62,10 +64,19 @@ export default function EvmNftSellOfferAction({ vault, onDataChange, error }) {
                   {Number(o.diffPctVsFloor).toFixed(1)}% vs floor
                 </span>
               )}
-              <span>Buyer pays {fmtEth(o.price_wei)} (vault receives the amount above, before trade fee)</span>
               <span>Valid until {new Date(o.expires_at).toLocaleDateString()}</span>
               <span>{o.source === 'opensea' ? 'OpenSea' : 'L4VA'} offer</span>
             </div>
+            {active && (
+              <NftSaleFeeBreakdown
+                className="mt-3 border-t border-steel-750 pt-3"
+                priceWei={o.price_wei}
+                sellerGrossWei={o.seller_gross_wei}
+                marketplaceFeeWei={o.marketplaceFeeWei}
+                royaltyFeeWei={o.royaltyFeeWei}
+                tradeFeeBps={fees?.tradeFeeBps}
+              />
+            )}
           </button>
         );
       })}
