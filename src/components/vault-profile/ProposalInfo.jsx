@@ -127,7 +127,7 @@ const ProposalInfoSkeleton = () => (
 
 const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
 
-export const ProposalInfo = ({ proposalId }) => {
+export const ProposalInfo = ({ proposalId, initialVote }) => {
   const { currencyLabel } = useCurrency();
   const { user } = useAuth();
   const { walletAddress, isWalletConnected } = useRewardsWalletConnection();
@@ -170,7 +170,7 @@ export const ProposalInfo = ({ proposalId }) => {
   const votes = response?.data?.votes || [];
   const totalVotes = response?.data?.votes?.length;
   const proposer = response?.data?.proposer;
-  const [selectedVote, setSelectedVote] = useState(response?.data?.selectedVote);
+  const [selectedVote, setSelectedVote] = useState(response?.data?.selectedVote ?? initialVote);
   // The vote actually recorded. `selectedVote` is also the option picked before confirming,
   // so the "You voted" state must not read it or it shows as soon as an option is clicked.
   const [castVote, setCastVote] = useState(response?.data?.selectedVote);
@@ -676,10 +676,10 @@ export const ProposalInfo = ({ proposalId }) => {
       setCanVote(response.data.canVote);
     }
     if (response?.data?.selectedVote !== undefined) {
-      setSelectedVote(response.data.selectedVote);
+      setSelectedVote(response.data.selectedVote ?? initialVote);
       setCastVote(response.data.selectedVote);
     }
-  }, [response?.data?.canVote, response?.data?.selectedVote]);
+  }, [response?.data?.canVote, response?.data?.selectedVote, initialVote]);
 
   useEffect(() => {
     const status = proposalInfo?.status;
@@ -896,7 +896,7 @@ export const ProposalInfo = ({ proposalId }) => {
             </div>
           )}
           <div className={`order-2 space-y-4 ${showVotePanel ? '' : 'hidden'}`}>
-            {terminationActivity ? (
+            {terminationActivity && proposalInfo.status !== 'active' ? (
               <TerminationTimeline
                 activity={terminationActivity}
                 chainType={proposalInfo?.vault?.chainType}
