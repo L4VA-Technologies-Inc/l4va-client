@@ -174,7 +174,6 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
   // The vote actually recorded. `selectedVote` is also the option picked before confirming,
   // so the "You voted" state must not read it or it shows as soon as an option is clicked.
   const [castVote, setCastVote] = useState(response?.data?.selectedVote);
-  const [detailPage, setDetailPage] = useState('vote');
 
   const getTerminationProgress = status => {
     const statuses = [
@@ -681,18 +680,9 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
     }
   }, [response?.data?.canVote, response?.data?.selectedVote, initialVote]);
 
-  useEffect(() => {
-    const status = proposalInfo?.status;
-    if (!status) return;
-    const openForVoting = status === 'active' && !response?.data?.selectedVote;
-    setDetailPage(openForVoting ? 'vote' : 'results');
-  }, [proposalId, proposalInfo?.status, response?.data?.selectedVote]);
-
   if (!proposalInfo) {
     return <ProposalInfoSkeleton />;
   }
-
-  const isActive = proposalInfo.status === 'active';
 
   // Same "What happens if this passes" block as in the create modal, while the vote is still open.
   const acquireExpansionCfg = proposalInfo?.metadata?.acquireExpansion;
@@ -711,8 +701,9 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
           isIndex: proposalInfo?.vault?.vaultArchetype === 'index_weighted',
         })
       : null;
-  const showVotePanel = !isActive || detailPage === 'vote';
-  const showResultsPanel = !isActive || detailPage === 'results';
+  // One page: voting, the tally and the details are shown together.
+  const showVotePanel = true;
+  const showResultsPanel = true;
   // A list of Uniswap swaps needs the full card width, so title/description stack above it.
   const hasEvmSwapTable =
     proposalInfo?.vault?.chainType === ChainType.ROBINHOOD &&
@@ -721,28 +712,6 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
 
   return (
     <div>
-      {isActive && (
-        <div className="mb-4 grid grid-cols-2 gap-1 rounded-2xl border border-steel-750 bg-steel-900 p-1">
-          <button
-            type="button"
-            onClick={() => setDetailPage('vote')}
-            className={`rounded-xl py-3 text-base font-semibold tracking-tight transition-[transform,background-color,color] duration-150 ease-out active:scale-[0.98] motion-reduce:active:scale-100 ${
-              detailPage === 'vote' ? 'bg-orange-gradient text-slate-950' : 'text-gray-400 hover:text-white'
-            }`}
-          >
-            Vote
-          </button>
-          <button
-            type="button"
-            onClick={() => setDetailPage('results')}
-            className={`rounded-xl py-3 text-base font-semibold tracking-tight transition-[transform,background-color,color] duration-150 ease-out active:scale-[0.98] motion-reduce:active:scale-100 ${
-              detailPage === 'results' ? 'bg-orange-gradient text-slate-950' : 'text-gray-400 hover:text-white'
-            }`}
-          >
-            Results
-          </button>
-        </div>
-      )}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="col-span-1 md:col-span-2 md:row-span-3 bg-steel-950 border border-steel-750 rounded-lg p-6 flex flex-col gap-8">
           <div className="order-1 space-y-2">
