@@ -98,6 +98,8 @@ export const VaultGovernance = ({ vault }) => {
   const [activeTab, setActiveTab] = useState('All');
   const [page, setPage] = useState(1);
   const [selectedProposal, setSelectedProposal] = useState(null);
+  // Option picked on the list card, preselected on the proposal page (still needs confirming there).
+  const [initialVote, setInitialVote] = useState(null);
   const [deletingProposalId, setDeletingProposalId] = useState(null);
   const { user } = useAuth();
   const { openModal } = useModalControls();
@@ -201,17 +203,21 @@ export const VaultGovernance = ({ vault }) => {
     return false;
   });
 
-  const handleOpenProposalInfo = proposal => {
+  const handleOpenProposalInfo = (proposal, vote) => {
     if (!user) {
       openModal('LoginModal');
       return;
     }
+    setInitialVote(vote ?? null);
     setSelectedProposal(proposal.id);
   };
 
   const handleBackToProposals = () => {
     setSelectedProposal(null);
   };
+
+  // Vaults with 0% tokens for acquirers skip the Acquire phase and lock straight after Contribution.
+  const hasAcquirePhase = Number(vault.tokensForAcquires) > 0;
 
   const LockedStatus = () => (
     <div className="flex flex-col items-center justify-center text-center py-12">
@@ -223,9 +229,11 @@ export const VaultGovernance = ({ vault }) => {
           <Lock className="h-7 w-7 text-[#7fe36e]" strokeWidth={1.75} />
         </div>
       </div>
-      <h2 className="text-xl font-semibold">Governance unlocks after Acquire</h2>
+      <h2 className="text-xl font-semibold">Governance unlocks after {hasAcquirePhase ? 'Acquire' : 'Contribution'}</h2>
       <p className="mt-2 max-w-[360px] text-sm text-dark-100">
-        Proposals and voting become available once the vault is locked.
+        {hasAcquirePhase
+          ? 'Proposals and voting become available once the Acquire phase ends and the vault is locked.'
+          : 'This vault has no Acquire phase. Proposals and voting become available once Contribution ends and the vault is locked.'}
       </p>
     </div>
   );
@@ -275,7 +283,7 @@ export const VaultGovernance = ({ vault }) => {
             >
               <ArrowLeft className="w-4 h-4" /> Back to Proposals
             </button>
-            <ProposalInfo proposalId={selectedProposal} />
+            <ProposalInfo proposalId={selectedProposal} initialVote={initialVote} />
           </div>
         ) : (
           <>
@@ -388,7 +396,7 @@ export const VaultGovernance = ({ vault }) => {
                                 label="Yes, pass this Proposal"
                                 canVote
                                 isSelected={false}
-                                onClick={() => handleOpenProposalInfo(proposal)}
+                                onClick={() => handleOpenProposalInfo(proposal, 'yes')}
                               />
                               <VoteButton
                                 voteType="no"
@@ -396,7 +404,7 @@ export const VaultGovernance = ({ vault }) => {
                                 label="No, do not pass this Proposal"
                                 canVote
                                 isSelected={false}
-                                onClick={() => handleOpenProposalInfo(proposal)}
+                                onClick={() => handleOpenProposalInfo(proposal, 'no')}
                               />
                               {proposal.abstain ? (
                                 <VoteButton
@@ -405,7 +413,7 @@ export const VaultGovernance = ({ vault }) => {
                                   label="Do nothing"
                                   canVote
                                   isSelected={false}
-                                  onClick={() => handleOpenProposalInfo(proposal)}
+                                  onClick={() => handleOpenProposalInfo(proposal, 'abstain')}
                                 />
                               ) : null}
                             </div>

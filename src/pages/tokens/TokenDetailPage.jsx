@@ -31,6 +31,7 @@ const SOURCE_LABEL = {
 const OVERVIEW_LABEL = {
   mcap: 'Mcap',
   fdv: 'FDV',
+  fdv_tvl: 'FDV/NAV',
   liquidity: 'Liquidity',
   holders: 'Holders',
   volume: '24h Vol',
@@ -46,6 +47,12 @@ const AMOUNT_KEYS = {
   liquidity: { usd: 'liquidity_usd', eth: 'liquidity_eth', ada: 'liquidity_ada' },
   high: { usd: 'high_24h', eth: 'high_24h_eth', ada: 'high_24h_ada' },
   low: { usd: 'low_24h', eth: 'low_24h_eth', ada: 'low_24h_ada' },
+};
+
+const formatFdvTvl = value => {
+  const n = Number(value);
+  if (value == null || value === '' || Number.isNaN(n) || n <= 0) return '—';
+  return n < 0.01 ? '< 0.01' : n.toFixed(2);
 };
 
 const formatChange = value => {
@@ -195,6 +202,9 @@ export const TokenDetailPage = ({ tokenId }) => {
 
   const chartLoading = chartQuery.isLoading || (chartQuery.isFetching && !ohlcvData.length);
   const stats = (token.overview_fields || []).map(field => {
+    if (field === 'fdv_tvl') {
+      return { label: OVERVIEW_LABEL.fdv_tvl, value: formatFdvTvl(token.fdv_tvl) };
+    }
     if (field === 'holders') {
       return {
         label: OVERVIEW_LABEL.holders,
