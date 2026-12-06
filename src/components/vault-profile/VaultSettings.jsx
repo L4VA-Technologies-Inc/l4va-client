@@ -288,7 +288,12 @@ export const VaultSettings = ({ vault }) => {
                   actions={<AddTokenToWalletButton address={evmVaultTokenAddress} image={vault.vaultImage} />}
                 />
               )}
-              <InfoRow {...tableRow} label={isPreLock ? 'Planned Supply' : 'Total Supply'} symbol={vault.vaultTokenTicker} value={totalSupply} />
+              <InfoRow
+                {...tableRow}
+                label={isPreLock ? 'Planned Supply' : 'Total Supply'}
+                symbol={vault.vaultTokenTicker}
+                value={totalSupply}
+              />
             </InfoSection>
 
             <InfoSection title="Assets">
