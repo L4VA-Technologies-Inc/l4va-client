@@ -120,7 +120,7 @@ const FILTERS = [
  * Search, filter, sort-by-drift and a top-N fold for a large basket's holdings.
  * Returns the rows to render plus the controls; small baskets skip it and keep their order.
  */
-export const useListControls = (assets, { filter, setFilter }) => {
+export const useListControls = (assets, { filter, setFilter, sortRows }) => {
   const [query, setQuery] = useState('');
   const [showAll, setShowAll] = useState(false);
   const counts = useMemo(() => Object.fromEntries(FILTERS.map(f => [f.id, assets.filter(f.test).length])), [assets]);
@@ -130,8 +130,8 @@ export const useListControls = (assets, { filter, setFilter }) => {
     return assets
       .filter(a => test(a))
       .filter(a => !q || a.symbol?.toLowerCase().includes(q) || a.name?.toLowerCase().includes(q))
-      .sort((a, b) => Math.abs(b.driftBps) - Math.abs(a.driftBps) || b.actualBps - a.actualBps);
-  }, [assets, filter, q]);
+      .sort(sortRows ?? ((a, b) => Math.abs(b.driftBps) - Math.abs(a.driftBps) || b.actualBps - a.actualBps));
+  }, [assets, filter, q, sortRows]);
   const rows = showAll ? matched : matched.slice(0, TOP_N);
 
   const controls = (
