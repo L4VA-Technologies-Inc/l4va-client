@@ -6,20 +6,17 @@ import { useCurrency } from '@/hooks/useCurrency';
 import { Spinner } from '@/components/Spinner';
 import { useVaultIndex } from '@/services/api/queries';
 import { BasketAllocationBar } from '@/components/vaults/index/IndexBasketEditor';
+import { BasketDriftChart, BasketSummary, BasketTiles, ViewSwitch } from '@/components/vault-profile/IndexBasketViews';
 import {
-  BasketDriftChart,
-  BasketSummary,
-  BasketTiles,
   DRIFT_ALERT_BPS,
   DRIFT_NOTICE_BPS,
   LARGE_BASKET_ASSETS,
   OTHERS_COLOR,
   SWITCHER_MIN_ASSETS,
   TOP_N,
-  ViewSwitch,
-  useBasketView,
-  useListControls,
-} from '@/components/vault-profile/IndexBasketViews';
+} from '@/components/vault-profile/indexBasket.constants';
+import { useBasketView } from '@/components/vault-profile/useBasketView';
+import { useListControls } from '@/components/vault-profile/useListControls';
 import {
   REBALANCE_STATUS_STYLES,
   REBALANCE_TRIGGER_LABELS,
