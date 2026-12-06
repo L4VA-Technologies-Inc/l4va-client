@@ -517,7 +517,6 @@ export const VaultIndexAllocationView = ({
   const [sort, setSort] = useState(null);
   const sortRows = useMemo(() => sortComparator(sort), [sort]);
   const list = useListControls(holdings, { filter, setFilter, sortRows });
-  const listRows = large ? list.rows : sortRows ? [...holdings].sort(sortRows) : holdings;
 
   if (!config?.targets?.length) {
     return error ? <p className="py-6 text-center text-dark-100">The index basket could not be loaded.</p> : null;
@@ -527,6 +526,7 @@ export const VaultIndexAllocationView = ({
   // A large basket colours only its top N by weight; the rest share one "Others" colour, since a
   // 15-colour palette repeating across 50 assets would no longer tell tokens apart.
   const large = holdings.length > LARGE_BASKET_ASSETS;
+  const listRows = large ? list.rows : sortRows ? [...holdings].sort(sortRows) : holdings;
   const showSwitcher = holdings.length >= SWITCHER_MIN_ASSETS;
   const view = showSwitcher ? storedView : 'list';
   const topRank = new Map(
