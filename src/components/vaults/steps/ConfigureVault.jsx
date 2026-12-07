@@ -49,7 +49,11 @@ export const ConfigureVault = ({
     updateField(name, value);
   };
 
-  const privacyOptions = VAULT_PRIVACY_OPTIONS;
+  // Acquire-only vaults (index included) have no contributors, so semi-private means nothing there.
+  const isAcquireOnlyVault = isIndexVault || !!data.isAcquireOnly || presetValue === 'acquire_only';
+  const privacyOptions = isAcquireOnlyVault
+    ? VAULT_PRIVACY_OPTIONS.filter(option => option.name !== VAULT_PRIVACY_TYPES.SEMI_PRIVATE)
+    : VAULT_PRIVACY_OPTIONS;
 
   const handleTagAdd = tagValue => {
     const currentTags = data.tags || [];

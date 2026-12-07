@@ -817,7 +817,12 @@ export const AiVaultPreview = ({
     });
   };
 
-  const privacyOptions = VAULT_PRIVACY_OPTIONS.map(option => ({
+  // Acquire-only vaults (index included) have no contributors, so semi-private means nothing there.
+  const privacyOptions = (
+    vault.isAcquireOnly === true || isIndexVault
+      ? VAULT_PRIVACY_OPTIONS.filter(option => option.name !== VAULT_PRIVACY_TYPES.SEMI_PRIVATE)
+      : VAULT_PRIVACY_OPTIONS
+  ).map(option => ({
     value: option.name,
     label: option.label.replace(/ Vault$/i, ''),
   }));
