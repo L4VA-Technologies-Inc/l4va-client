@@ -269,7 +269,15 @@ export const vaultSchema = yup.object({
     .required('Vault name is required'),
   type: yup.string().required('Type is required'),
   preset: yup.string().required('Preset is required'),
-  privacy: yup.string().required('Privacy setting is required'),
+  privacy: yup
+    .string()
+    .required('Privacy setting is required')
+    .test('acquire-only-privacy', 'Acquire-only and index vaults can be public or private only', function (value) {
+      const { isAcquireOnly, preset, vaultArchetype } = this.parent;
+      const acquireOnly =
+        !!isAcquireOnly || preset === 'acquire_only' || vaultArchetype === VAULT_ARCHETYPES.INDEX_WEIGHTED;
+      return !(acquireOnly && value === 'semi-private');
+    }),
   vaultTokenTicker: yup
     .string()
     .matches(/^[A-Za-z0-9]{1,9}$/, 'Ticker must be 1-9 letters or numbers')
