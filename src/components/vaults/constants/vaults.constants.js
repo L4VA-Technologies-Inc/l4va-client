@@ -325,8 +325,10 @@ export const vaultSchema = yup.object({
             }
           ),
       otherwise: schema =>
-        schema.when(['privacy', 'valueMethod'], {
-          is: (privacy, valueMethod) => privacy === 'private' && valueMethod === 'lbe',
+        schema.when(['privacy', 'valueMethod', 'vaultArchetype'], {
+          // Index vaults are acquire-only: nobody contributes, so no contributor whitelist.
+          is: (privacy, valueMethod, vaultArchetype) =>
+            privacy === 'private' && valueMethod === 'lbe' && vaultArchetype !== VAULT_ARCHETYPES.INDEX_WEIGHTED,
           then: schema =>
             schema
               .min(1, 'Contributor whitelist must have at least 1 item')

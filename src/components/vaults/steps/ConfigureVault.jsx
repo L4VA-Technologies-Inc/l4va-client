@@ -49,9 +49,7 @@ export const ConfigureVault = ({
     updateField(name, value);
   };
 
-  const privacyOptions = isCardano
-    ? VAULT_PRIVACY_OPTIONS
-    : VAULT_PRIVACY_OPTIONS.filter(option => option.name === VAULT_PRIVACY_TYPES.PUBLIC);
+  const privacyOptions = VAULT_PRIVACY_OPTIONS;
 
   const handleTagAdd = tagValue => {
     const currentTags = data.tags || [];
@@ -293,7 +291,7 @@ export const ConfigureVault = ({
           </div>
         )}
 
-        {data.privacy === VAULT_PRIVACY_TYPES.PRIVATE && data.valueMethod === 'lbe' && (
+        {data.privacy === VAULT_PRIVACY_TYPES.PRIVATE && data.valueMethod === 'lbe' && !isIndexVault && (
           <div>
             <LavaWhitelist
               required
