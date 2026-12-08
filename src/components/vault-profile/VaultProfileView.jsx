@@ -633,24 +633,26 @@ export const VaultProfileView = ({ vault, activeTab: initialTab }) => {
             <span>{vault.id}</span>
           </div>
 
-          <div className="flex items-center gap-2 text-sm text-dark-100">
-            <span className="font-medium">Wallet:</span>
-            <a
-              href={getAddressUrl(vault.contractAddress, vault.chainType)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:underline hover:text-orange-500 transition-colors"
-            >
-              {substringAddress(vault.contractAddress)}
-            </a>
-            <button
-              onClick={handleCopyWalletAddress}
-              aria-label="Copy wallet address"
-              className="inline-flex items-center gap-2 hover:text-orange-500 transition-colors"
-            >
-              <Copy size={16} className="hover:text-orange-500" />
-            </button>
-          </div>
+          {vault.contractAddress && (
+            <div className="flex items-center gap-2 text-sm text-dark-100">
+              <span className="font-medium">Wallet:</span>
+              <a
+                href={getAddressUrl(vault.contractAddress, vault.chainType)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:underline hover:text-orange-500 transition-colors"
+              >
+                {substringAddress(vault.contractAddress)}
+              </a>
+              <button
+                onClick={handleCopyWalletAddress}
+                aria-label="Copy wallet address"
+                className="inline-flex items-center gap-2 hover:text-orange-500 transition-colors"
+              >
+                <Copy size={16} className="hover:text-orange-500" />
+              </button>
+            </div>
+          )}
 
           {vault.policyId && (
             <div className="flex items-center gap-2 text-sm text-dark-100">
