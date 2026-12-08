@@ -11,7 +11,17 @@ const formatDuration = ms => {
 };
 
 /** Robinhood acquire expansion, step by step, from the values entered so far (also used on the proposal page). */
-export function buildEvmOutcome({ duration, maxEth, noMax, price, supply, ticker, isIndex = false }) {
+export function buildEvmOutcome({
+  duration,
+  maxEth,
+  noMax,
+  price,
+  supply,
+  ticker,
+  isIndex = false,
+  nav = false,
+  recurring = null,
+}) {
   const durationText = formatDuration(duration);
   const vt = ticker || 'VT';
   const newVtAtMax = !noMax && maxEth > 0 && price > 0 ? maxEth * price : null;
@@ -22,10 +32,17 @@ export function buildEvmOutcome({ duration, maxEth, noMax, price, supply, ticker
       title: durationText ? `The vault opens for ${durationText}.` : 'The vault opens for the set duration.',
       detail: 'The window starts when the vote passes. It ends at that time, or earlier if the ETH maximum is reached.',
     },
-    {
-      title: price > 0 ? `Buyers get ${formatCount(price)} ${vt} per 1 ETH.` : 'Buyers get VT at the fixed price.',
-      detail: 'Anyone can send ETH while the window is open. The price is fixed by this proposal.',
-    },
+    nav
+      ? {
+          title: `Buyers get ${vt} at the vault's value per ${vt}.`,
+          detail:
+            'Anyone can send ETH while the window is open. At close, each buyer gets VT worth what they paid ' +
+            '(after the protocol fee), at the net asset value per VT measured before the new ETH.',
+        }
+      : {
+          title: price > 0 ? `Buyers get ${formatCount(price)} ${vt} per 1 ETH.` : 'Buyers get VT at the fixed price.',
+          detail: 'Anyone can send ETH while the window is open. The price is fixed by this proposal.',
+        },
     {
       title: !noMax && maxEth > 0 ? `At most ${formatCount(maxEth)} ETH is accepted.` : 'No ETH maximum.',
       detail:
@@ -34,15 +51,32 @@ export function buildEvmOutcome({ duration, maxEth, noMax, price, supply, ticker
             'within minutes (at most ~15 minutes, while started contributions finish) and the new VT is minted to buyers.'
           : 'The window takes any amount of ETH until it ends.',
     },
-    {
-      title: 'Current holders are diluted.',
-      detail:
-        newVtAtMax != null
-          ? `If the maximum is reached, ${formatCount(newVtAtMax)} new ${vt} are minted` +
-            (dilutionPct != null ? `, about ${formatCount(dilutionPct)}% of the supply after the raise.` : '.') +
-            ' The ETH raised stays in the vault.'
-          : `New ${vt} is minted for every ETH raised. The ETH raised stays in the vault.`,
-    },
+    nav
+      ? {
+          title: 'Current holders keep their share of the value.',
+          detail: `New ${vt} is minted at the vault's value per ${vt}, so the value of each existing ${vt} does not drop. The ETH raised stays in the vault.`,
+        }
+      : {
+          title: 'Current holders are diluted.',
+          detail:
+            newVtAtMax != null
+              ? `If the maximum is reached, ${formatCount(newVtAtMax)} new ${vt} are minted` +
+                (dilutionPct != null ? `, about ${formatCount(dilutionPct)}% of the supply after the raise.` : '.') +
+                ' The ETH raised stays in the vault.'
+              : `New ${vt} is minted for every ETH raised. The ETH raised stays in the vault.`,
+        },
+    ...(recurring
+      ? [
+          {
+            title: recurring.maxRounds
+              ? `The round repeats ${recurring.maxRounds} times, every ${formatDuration(recurring.intervalHours * 3600000)}.`
+              : `The round repeats every ${formatDuration(recurring.intervalHours * 3600000)} until stopped.`,
+            detail:
+              'Each new round opens once the previous one has closed, with the same duration, maximum and pricing. ' +
+              'A Stop Recurring Expansion proposal ends the series.',
+          },
+        ]
+      : []),
     ...(isIndex
       ? [
           {
@@ -55,8 +89,9 @@ export function buildEvmOutcome({ duration, maxEth, noMax, price, supply, ticker
         ]
       : []),
   ];
-  const summary =
-    price > 0 && !noMax && maxEth > 0
+  const summary = nav
+    ? `Opens the vault to buyers at its value per ${vt}${!noMax && maxEth > 0 ? `, up to ${formatCount(maxEth)} ETH` : ''}${durationText ? ` for ${durationText}` : ''}${recurring ? `, repeating every ${formatDuration(recurring.intervalHours * 3600000)}` : ''}.`
+    : price > 0 && !noMax && maxEth > 0
       ? `Sells up to ${formatCount(newVtAtMax)} new ${vt} at ${formatCount(price)} ${vt}/ETH for up to ${formatCount(maxEth)} ETH${durationText ? ` over ${durationText}` : ''}.`
       : `Opens the vault to buyers at a fixed ${vt}/ETH price${durationText ? ` for ${durationText}` : ''}.`;
   return { steps, summary };

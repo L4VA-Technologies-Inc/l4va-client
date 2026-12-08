@@ -524,6 +524,23 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
               label: 'Pricing Method',
               value: `Market (current LP price)${marketPriceDisplay}`,
             });
+          } else if (acquireExpansionConfig.priceType === 'nav') {
+            acquireExpansionItems.push({
+              label: 'Pricing Method',
+              value: 'NAV: vault value per VT at close',
+            });
+          }
+
+          const recurringCfg = acquireExpansionConfig.recurring;
+          if (recurringCfg) {
+            const every =
+              recurringCfg.intervalHours % 24 === 0
+                ? `${recurringCfg.intervalHours / 24} day${recurringCfg.intervalHours === 24 ? '' : 's'}`
+                : `${recurringCfg.intervalHours} h`;
+            acquireExpansionItems.push({
+              label: 'Repeats',
+              value: `Every ${every}, ${recurringCfg.maxRounds ? `${recurringCfg.maxRounds} rounds` : 'until stopped'}`,
+            });
           }
         }
 
@@ -704,6 +721,8 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
           supply: 0,
           ticker: proposalInfo?.vault?.vault_token_ticker,
           isIndex: proposalInfo?.vault?.vaultArchetype === 'index_weighted',
+          nav: acquireExpansionCfg.priceType === 'nav',
+          recurring: acquireExpansionCfg.recurring ?? null,
         })
       : null;
   // One page: voting, the tally and the details are shown together.
