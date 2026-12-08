@@ -31,8 +31,19 @@ export default function AcquireExpansion({ onDataChange, error, vault }) {
   const [noLimit, setNoLimit] = useState(false); // eslint-disable-line no-unused-vars -- "No Limit" toggle is commented out below
   const [maxAda, setMaxAda] = useState('');
   const [noMax, setNoMax] = useState(false);
+  // NAV pricing (index value per VT, set at close) is for Robinhood index vaults; it is the default there.
+  const isNavVault = isEvmVault && isIndexVault(vault);
   // Market price is not supported for Robinhood acquire expansion yet (the API rejects it).
-  const [priceType, setPriceType] = useState(isEvmVault ? 'limit' : 'market');
+  const [priceType, setPriceType] = useState(isNavVault ? 'nav' : isEvmVault ? 'limit' : 'market');
+  // Recurring rounds (NAV only): the same window repeats every `intervalHours`.
+  const [recurring, setRecurring] = useState(false);
+  const [intervalHours, setIntervalHours] = useState(24);
+  const [maxRounds, setMaxRounds] = useState('');
+  const isRecurring = isNavVault && priceType === 'nav' && recurring;
+  // NAV pricing needs a maximum per round (the API refuses "No Max").
+  useEffect(() => {
+    if (priceType === 'nav') setNoMax(false);
+  }, [priceType]);
   const [limitPrice, setLimitPrice] = useState('');
   // USD is only an input aid on Robinhood: it converts on entry, and the proposal always stores ETH.
   const { data: nativePrices } = useNativePrices();
@@ -111,13 +122,16 @@ export default function AcquireExpansion({ onDataChange, error, vault }) {
     duration,
     maxEth: parseFloat(maxAda) || 0,
     noMax,
-    price: parseFloat(limitPrice) || 0,
+    price: priceType === 'limit' ? parseFloat(limitPrice) || 0 : 0,
     supply: Number(vault?.ftTokenSupply) || 0,
     ticker: vault?.vaultTokenTicker,
     isIndex: isIndexVault(vault),
+    nav: priceType === 'nav',
+    recurring: isRecurring ? { intervalHours, maxRounds: parseInt(maxRounds, 10) || null } : null,
   });
 
   const priceTypeOptions = [
+    ...(isNavVault ? [{ value: 'nav', label: 'NAV Price (index value per VT)' }] : []),
     { value: 'market', label: isEvmVault ? 'Market Price - Coming Soon' : 'Market Price', disabled: isEvmVault },
     { value: 'limit', label: priceLabel },
   ];
@@ -139,9 +153,18 @@ export default function AcquireExpansion({ onDataChange, error, vault }) {
     const isValid =
       (noLimit || (duration > 0 && (!maxDurationMs || duration <= maxDurationMs))) &&
       (noMax || (maxAda && maxAdaNum > 0 && maxAdaNum <= MAX_ADA_LIMIT)) &&
+      // NAV rounds are sized at close, so each needs an ETH maximum that fits the expansion cap.
+      !(priceType === 'nav' && noMax) &&
       hasAtLeastOneLimit &&
       priceType &&
-      (priceType === 'market' || (limitPrice && limitPriceNum >= minLimitPrice && limitPriceNum <= MAX_LIMIT_PRICE));
+      (priceType === 'market' ||
+        priceType === 'nav' ||
+        (limitPrice && limitPriceNum >= minLimitPrice && limitPriceNum <= MAX_LIMIT_PRICE)) &&
+      (!isRecurring ||
+        (intervalHours >= 24 &&
+          intervalHours <= 720 &&
+          intervalHours * 3600000 >= (duration || 0) &&
+          (maxRounds === '' || (parseInt(maxRounds, 10) >= 2 && parseInt(maxRounds, 10) <= 365))));
 
     // Convert ADA to lovelace for backend (1 ADA = 1,000,000 lovelace)
     const maxAdaLovelace = noMax ? null : Math.floor(Math.min(maxAdaNum, MAX_ADA_LIMIT) * 1000000) || null;
@@ -153,6 +176,9 @@ export default function AcquireExpansion({ onDataChange, error, vault }) {
       acquireExpansionNoMax: noMax,
       acquireExpansionPriceType: priceType,
       acquireExpansionLimitPrice: priceType === 'limit' ? Math.min(limitPriceNum, MAX_LIMIT_PRICE) : null,
+      acquireExpansionRecurring: isRecurring
+        ? { intervalHours, maxRounds: maxRounds === '' ? null : parseInt(maxRounds, 10) }
+        : null,
       isValid,
     });
   }, [
@@ -167,6 +193,9 @@ export default function AcquireExpansion({ onDataChange, error, vault }) {
     maxAmount,
     maxLimitPrice,
     maxDurationMs,
+    isRecurring,
+    intervalHours,
+    maxRounds,
   ]);
 
   return (
@@ -238,7 +267,7 @@ export default function AcquireExpansion({ onDataChange, error, vault }) {
               checked={noMax}
               onChange={e => setNoMax(e.target.checked)}
               description="No Max"
-              disabled={noLimit}
+              disabled={noLimit || priceType === 'nav'}
             />
           </div>
           {!noMax ? (
@@ -386,6 +415,77 @@ export default function AcquireExpansion({ onDataChange, error, vault }) {
 
                 return null;
               })()}
+            </div>
+          )}
+
+          {priceType === 'nav' && (
+            <div className="mt-3 p-4 bg-steel-700 rounded-lg space-y-2">
+              <p className="text-sm text-gray-300">
+                Buyers get VT at the vault&apos;s <strong>net asset value per VT</strong>, measured when the window
+                closes, before the new ETH is counted:
+              </p>
+              <div className="p-3 bg-steel-800 rounded font-mono text-sm text-primary">
+                VT = ETH sent (after fee) × VT in circulation ÷ vault value
+              </div>
+              <p className="text-xs text-gray-400">
+                The price follows the basket, so current holders are not diluted. The exact VT amount is known at close.
+              </p>
+            </div>
+          )}
+
+          {isNavVault && priceType === 'nav' && (
+            <div className="mt-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <label className="flex items-center gap-1.5 text-sm font-medium text-gray-300">
+                  Repeat this round
+                  <HoverHelp hint="One vote approves a series of rounds. Each round opens on schedule once the previous one has closed, with the same duration, ETH maximum and NAV pricing. Holders can stop the series with a Stop Recurring Expansion proposal." />
+                </label>
+                <LavaCheckbox
+                  name="acquireExpansionRecurring"
+                  checked={recurring}
+                  onChange={e => setRecurring(e.target.checked)}
+                  description="Recurring"
+                />
+              </div>
+              {recurring && (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs text-gray-400 mb-1">New round every</label>
+                    <LavaSteelSelect
+                      options={[
+                        { value: 24, label: 'Day (24 h)' },
+                        { value: 48, label: '2 days' },
+                        { value: 72, label: '3 days' },
+                        { value: 168, label: 'Week' },
+                        { value: 336, label: '2 weeks' },
+                        { value: 720, label: '30 days' },
+                      ]}
+                      value={intervalHours}
+                      onChange={value => setIntervalHours(Number(value))}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-gray-400 mb-1">Number of rounds (empty = until stopped)</label>
+                    <LavaSteelInput
+                      type="number"
+                      min="2"
+                      max="365"
+                      step="1"
+                      value={maxRounds}
+                      onChange={setMaxRounds}
+                      placeholder="e.g. 30"
+                    />
+                  </div>
+                  {duration > intervalHours * 3600000 && (
+                    <p className="text-red-500 text-sm sm:col-span-2">
+                      A round cannot last longer than the time between rounds.
+                    </p>
+                  )}
+                  {maxRounds !== '' && !(parseInt(maxRounds, 10) >= 2 && parseInt(maxRounds, 10) <= 365) && (
+                    <p className="text-red-500 text-sm sm:col-span-2">Rounds must be between 2 and 365.</p>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
