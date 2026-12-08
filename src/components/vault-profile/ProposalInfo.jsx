@@ -26,6 +26,11 @@ import { VaultSkeleton } from './VaultSkeleton';
 import { formatDateWithTime, formatDateTime } from '@/utils/core.utils';
 import { ChainType, ProposalTypeLabels } from '@/utils/types';
 import { ProposalOutcome } from '@/components/modals/CreateProposalModal/ProposalOutcome.jsx';
+import {
+  buildCardanoTerminationSteps,
+  buildEvmTerminationSteps,
+  TERMINATION_OUTCOME_SUMMARY,
+} from '@/components/modals/CreateProposalModal/terminationOutcome.js';
 import { buildEvmOutcome } from '@/components/modals/CreateProposalModal/acquireExpansionOutcome.js';
 import {
   useBuildVoteFeePayment,
@@ -127,7 +132,7 @@ const ProposalInfoSkeleton = () => (
 
 const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
 
-export const ProposalInfo = ({ proposalId }) => {
+export const ProposalInfo = ({ proposalId, initialVote }) => {
   const { currencyLabel } = useCurrency();
   const { user } = useAuth();
   const { walletAddress, isWalletConnected } = useRewardsWalletConnection();
@@ -170,11 +175,10 @@ export const ProposalInfo = ({ proposalId }) => {
   const votes = response?.data?.votes || [];
   const totalVotes = response?.data?.votes?.length;
   const proposer = response?.data?.proposer;
-  const [selectedVote, setSelectedVote] = useState(response?.data?.selectedVote);
+  const [selectedVote, setSelectedVote] = useState(response?.data?.selectedVote ?? initialVote);
   // The vote actually recorded. `selectedVote` is also the option picked before confirming,
   // so the "You voted" state must not read it or it shows as soon as an option is clicked.
   const [castVote, setCastVote] = useState(response?.data?.selectedVote);
-  const [detailPage, setDetailPage] = useState('vote');
 
   const getTerminationProgress = status => {
     const statuses = [
@@ -520,6 +524,23 @@ export const ProposalInfo = ({ proposalId }) => {
               label: 'Pricing Method',
               value: `Market (current LP price)${marketPriceDisplay}`,
             });
+          } else if (acquireExpansionConfig.priceType === 'nav') {
+            acquireExpansionItems.push({
+              label: 'Pricing Method',
+              value: 'NAV: vault value per VT at close',
+            });
+          }
+
+          const recurringCfg = acquireExpansionConfig.recurring;
+          if (recurringCfg) {
+            const every =
+              recurringCfg.intervalHours % 24 === 0
+                ? `${recurringCfg.intervalHours / 24} day${recurringCfg.intervalHours === 24 ? '' : 's'}`
+                : `${recurringCfg.intervalHours} h`;
+            acquireExpansionItems.push({
+              label: 'Repeats',
+              value: `Every ${every}, ${recurringCfg.maxRounds ? `${recurringCfg.maxRounds} rounds` : 'until stopped'}`,
+            });
           }
         }
 
@@ -676,23 +697,14 @@ export const ProposalInfo = ({ proposalId }) => {
       setCanVote(response.data.canVote);
     }
     if (response?.data?.selectedVote !== undefined) {
-      setSelectedVote(response.data.selectedVote);
+      setSelectedVote(response.data.selectedVote ?? initialVote);
       setCastVote(response.data.selectedVote);
     }
-  }, [response?.data?.canVote, response?.data?.selectedVote]);
-
-  useEffect(() => {
-    const status = proposalInfo?.status;
-    if (!status) return;
-    const openForVoting = status === 'active' && !response?.data?.selectedVote;
-    setDetailPage(openForVoting ? 'vote' : 'results');
-  }, [proposalId, proposalInfo?.status, response?.data?.selectedVote]);
+  }, [response?.data?.canVote, response?.data?.selectedVote, initialVote]);
 
   if (!proposalInfo) {
     return <ProposalInfoSkeleton />;
   }
-
-  const isActive = proposalInfo.status === 'active';
 
   // Same "What happens if this passes" block as in the create modal, while the vote is still open.
   const acquireExpansionCfg = proposalInfo?.metadata?.acquireExpansion;
@@ -709,10 +721,13 @@ export const ProposalInfo = ({ proposalId }) => {
           supply: 0,
           ticker: proposalInfo?.vault?.vault_token_ticker,
           isIndex: proposalInfo?.vault?.vaultArchetype === 'index_weighted',
+          nav: acquireExpansionCfg.priceType === 'nav',
+          recurring: acquireExpansionCfg.recurring ?? null,
         })
       : null;
-  const showVotePanel = !isActive || detailPage === 'vote';
-  const showResultsPanel = !isActive || detailPage === 'results';
+  // One page: voting, the tally and the details are shown together.
+  const showVotePanel = true;
+  const showResultsPanel = true;
   // A list of Uniswap swaps needs the full card width, so title/description stack above it.
   const hasEvmSwapTable =
     proposalInfo?.vault?.chainType === ChainType.ROBINHOOD &&
@@ -721,28 +736,6 @@ export const ProposalInfo = ({ proposalId }) => {
 
   return (
     <div>
-      {isActive && (
-        <div className="mb-4 grid grid-cols-2 gap-1 rounded-2xl border border-steel-750 bg-steel-900 p-1">
-          <button
-            type="button"
-            onClick={() => setDetailPage('vote')}
-            className={`rounded-xl py-3 text-base font-semibold tracking-tight transition-[transform,background-color,color] duration-150 ease-out active:scale-[0.98] motion-reduce:active:scale-100 ${
-              detailPage === 'vote' ? 'bg-orange-gradient text-slate-950' : 'text-gray-400 hover:text-white'
-            }`}
-          >
-            Vote
-          </button>
-          <button
-            type="button"
-            onClick={() => setDetailPage('results')}
-            className={`rounded-xl py-3 text-base font-semibold tracking-tight transition-[transform,background-color,color] duration-150 ease-out active:scale-[0.98] motion-reduce:active:scale-100 ${
-              detailPage === 'results' ? 'bg-orange-gradient text-slate-950' : 'text-gray-400 hover:text-white'
-            }`}
-          >
-            Results
-          </button>
-        </div>
-      )}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="col-span-1 md:col-span-2 md:row-span-3 bg-steel-950 border border-steel-750 rounded-lg p-6 flex flex-col gap-8">
           <div className="order-1 space-y-2">
@@ -889,14 +882,30 @@ export const ProposalInfo = ({ proposalId }) => {
           {acquireExpansionOutcome && (
             <div className={`order-4 ${showResultsPanel ? '' : 'hidden'}`}>
               <ProposalOutcome
+                defaultCollapsed
                 storageKey="acquire-expansion"
                 summary={acquireExpansionOutcome.summary}
                 steps={acquireExpansionOutcome.steps}
               />
             </div>
           )}
+          {/* Before the vote is decided, say what a passed termination will do. Afterwards the timeline shows it. */}
+          {isTermination && (proposalInfo.status === 'active' || proposalInfo.status === 'upcoming') && (
+            <div className="order-4">
+              <ProposalOutcome
+                defaultCollapsed
+                storageKey="proposal-page-termination"
+                summary={TERMINATION_OUTCOME_SUMMARY}
+                steps={
+                  proposalInfo?.vault?.chainType === ChainType.ROBINHOOD
+                    ? buildEvmTerminationSteps()
+                    : buildCardanoTerminationSteps()
+                }
+              />
+            </div>
+          )}
           <div className={`order-2 space-y-4 ${showVotePanel ? '' : 'hidden'}`}>
-            {terminationActivity ? (
+            {terminationActivity && proposalInfo.status !== 'active' ? (
               <TerminationTimeline
                 activity={terminationActivity}
                 chainType={proposalInfo?.vault?.chainType}

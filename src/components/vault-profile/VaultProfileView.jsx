@@ -19,6 +19,7 @@ import { ChainType } from '@/utils/types';
 import { VaultCountdown } from '@/components/vault-profile/VaultCountdown';
 import { VaultTerminationRedeem } from '@/components/vault-profile/VaultTerminationRedeem';
 import { EvmAllocationUnlockNotice } from '@/components/vault-profile/EvmAllocationUnlockNotice';
+import { RecurringExpansionNotice } from '@/components/vault-profile/RecurringExpansionNotice';
 import { reloadOnStaleChunk } from '@/utils/staleChunkReload';
 const VaultContribution = lazy(() =>
   import('@/components/vault-profile/VaultContribution')
@@ -833,6 +834,7 @@ export const VaultProfileView = ({ vault, activeTab: initialTab }) => {
             />
             {isPhaseTransitioning() && <PhaseTransitionInfo />}
             {isRobinhoodVault && <EvmAllocationUnlockNotice status={vault.evmV13} />}
+            {isRobinhoodVault && <RecurringExpansionNotice vault={vault} />}
           </div>
           <div className="mb-6">{renderFailureBanner()}</div>
           {isRobinhoodVault && vault.vaultStatus === VAULT_STATUSES.TERMINATING && (

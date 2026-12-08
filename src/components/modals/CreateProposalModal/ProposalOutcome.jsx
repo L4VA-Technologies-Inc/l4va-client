@@ -3,18 +3,18 @@ import { ChevronDown } from 'lucide-react';
 
 const STORAGE_PREFIX = 'l4va:proposal-outcome-collapsed:';
 
-const readCollapsed = key => {
+const readCollapsed = (key, fallback) => {
   try {
-    return window.localStorage.getItem(STORAGE_PREFIX + key) === '1';
+    const stored = window.localStorage.getItem(STORAGE_PREFIX + key);
+    return stored === null ? fallback : stored === '1';
   } catch {
-    return false;
+    return fallback;
   }
 };
 
 const writeCollapsed = (key, collapsed) => {
   try {
-    if (collapsed) window.localStorage.setItem(STORAGE_PREFIX + key, '1');
-    else window.localStorage.removeItem(STORAGE_PREFIX + key);
+    window.localStorage.setItem(STORAGE_PREFIX + key, collapsed ? '1' : '0');
   } catch {
     // Storage blocked (private window): the choice just isn't remembered.
   }
@@ -27,18 +27,20 @@ const writeCollapsed = (key, collapsed) => {
  * Open by default. When `collapsible`, the header toggles it and the choice is remembered per
  * proposal type (`storageKey`); collapsed, it shows the one-line `summary` instead of the steps.
  * Warnings that block Create must live outside this block, so collapsing never hides them.
- * Irreversible actions (termination) pass `collapsible={false}`.
+ * Irreversible actions (termination) pass `collapsible={false}` in the create form.
+ * `defaultCollapsed` starts it closed until the user opens it (proposal page).
  *
  * @param {{
  *   steps: Array<{ title: string, detail?: import('react').ReactNode }>,
  *   summary?: import('react').ReactNode,
  *   storageKey?: string,
  *   collapsible?: boolean,
+ *   defaultCollapsed?: boolean,
  * }} props
  */
-export function ProposalOutcome({ steps, summary, storageKey, collapsible = true }) {
+export function ProposalOutcome({ steps, summary, storageKey, collapsible = true, defaultCollapsed = false }) {
   const canCollapse = collapsible && !!storageKey;
-  const [collapsed, setCollapsed] = useState(() => (canCollapse ? readCollapsed(storageKey) : false));
+  const [collapsed, setCollapsed] = useState(() => (canCollapse ? readCollapsed(storageKey, defaultCollapsed) : false));
 
   const toggle = () => {
     setCollapsed(prev => {

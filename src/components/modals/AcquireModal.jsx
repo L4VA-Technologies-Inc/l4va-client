@@ -12,7 +12,13 @@ import { formatNum } from '@/utils/core.utils';
 import { useCurrency } from '@/hooks/useCurrency';
 import { useEvmAcquireTransaction } from '@/hooks/useEvmAcquireTransaction';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { useCreateAcquireTx, useBuildTransaction, useNativePrices, useSubmitTransaction } from '@/services/api/queries';
+import {
+  useCreateAcquireTx,
+  useBuildTransaction,
+  useNativePrices,
+  useSubmitTransaction,
+  useVaultIndex,
+} from '@/services/api/queries';
 import { Spinner } from '@/components/Spinner';
 
 export const AcquireModal = ({ vault, onClose }) => {
@@ -81,11 +87,18 @@ export const AcquireModal = ({ vault, onClose }) => {
     : Infinity;
   // Less than one minimum acquire left means nothing more fits; the backend closes the window then.
   const expansionRemaining = expansionLeft < minAcquire ? 0 : expansionLeft;
+  // NAV pricing is set at close; until then the estimate uses the index's live value per VT.
+  const isNavPricing = isAcquireExpansion && vault.acquireExpansionPriceType === 'nav';
+  const { data: indexOverview } = useVaultIndex(vault?.id, isNavPricing);
+  const navEth = Number(indexOverview?.portfolio?.total?.valueNative || 0) / 1e18;
+  const navVtPerNative = navEth > 0 ? (Number(ftTokenSupply) || 0) / navEth : 0;
   const expansionVtPerNative = isAcquireExpansion
     ? Number(
         vault.acquireExpansionPriceType === 'limit'
           ? vault.acquireExpansionLimitPrice
-          : vault.acquireExpansionMarketPrice
+          : isNavPricing
+            ? navVtPerNative
+            : vault.acquireExpansionMarketPrice
       ) || 0
     : 0;
 
@@ -392,7 +405,9 @@ export const AcquireModal = ({ vault, onClose }) => {
                         hint={
                           vault.acquireExpansionPriceType === 'limit'
                             ? `Fixed by the acquire expansion proposal: vault tokens minted per 1 ${assetSymbol}.`
-                            : `Market price when the proposal was created; the actual price is set when your ${assetSymbol} is received.`
+                            : isNavPricing
+                              ? `Estimate from the vault's current value per VT. The final price is the vault's net asset value per VT when this round closes (before the new ${assetSymbol}), after the protocol fee.`
+                              : `Market price when the proposal was created; the actual price is set when your ${assetSymbol} is received.`
                         }
                       />
                     </p>

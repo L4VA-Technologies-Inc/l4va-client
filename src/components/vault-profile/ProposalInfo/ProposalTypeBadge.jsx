@@ -13,7 +13,23 @@ import {
 } from 'lucide-react';
 import clsx from 'clsx';
 
+import { HoverHelp } from '@/components/shared/HoverHelp';
 import { ProposalType, ProposalTypeLabels } from '@/utils/types';
+
+/** One line on what the proposal type does, shown when hovering the badge. */
+const DESCRIPTIONS = {
+  [ProposalType.STAKING]: 'Stakes vault assets.',
+  [ProposalType.DISTRIBUTION]: 'Pays vault funds out to VT holders.',
+  [ProposalType.TERMINATION]: 'Closes the vault and returns its assets to VT holders.',
+  [ProposalType.BURNING]: 'Permanently burns vault assets.',
+  [ProposalType.BUY_SELL]: 'Buys or sells vault assets.',
+  [ProposalType.MARKETPLACE_ACTION]: 'Trades vault assets on a marketplace or DEX.',
+  [ProposalType.EXPANSION]: 'Reopens the vault to new contributions.',
+  [ProposalType.ASSET_WHITELIST_UPDATE]: 'Changes which assets the vault accepts.',
+  [ProposalType.ACQUIRE_EXPANSION]: 'Raises more funds and buys assets with them.',
+  [ProposalType.INDEX_REWEIGHT]: 'Changes the target weights of the index.',
+  [ProposalType.STOP_RECURRING_EXPANSION]: 'Ends the recurring acquire expansion: no more rounds open.',
+};
 
 const ICONS = {
   [ProposalType.STAKING]: Layers,
@@ -26,6 +42,7 @@ const ICONS = {
   [ProposalType.ASSET_WHITELIST_UPDATE]: ListChecks,
   [ProposalType.ACQUIRE_EXPANSION]: PieChart,
   [ProposalType.INDEX_REWEIGHT]: Scale,
+  [ProposalType.STOP_RECURRING_EXPANSION]: PieChart,
 };
 
 /** `compact` renders only the icon (label in tooltip / aria-label). */
@@ -51,13 +68,15 @@ export const ProposalTypeBadge = ({ type, className, compact = false }) => {
   if (!label) return null;
   const Icon = ICONS[type] || Store;
 
-  return (
+  const description = DESCRIPTIONS[type];
+  const badge = (
     <span
-      title={label}
       aria-label={label}
       className={clsx(
         'inline-flex items-center gap-1.5 whitespace-nowrap border text-xs font-semibold uppercase tracking-wide',
         compact ? 'h-10 w-10 justify-center rounded-2xl' : 'rounded-full px-3 py-1',
+        // Signals there is a hint behind it.
+        'cursor-help transition-[border-color,background-color,transform] duration-150 hover:border-steel-600 hover:bg-steel-750 hover:scale-105 motion-reduce:hover:scale-100',
         TYPE_COLORS[type] || DEFAULT_COLOR,
         className
       )}
@@ -65,5 +84,11 @@ export const ProposalTypeBadge = ({ type, className, compact = false }) => {
       <Icon className={clsx('flex-shrink-0', compact ? 'h-5 w-5' : 'h-3.5 w-3.5')} />
       {!compact && label}
     </span>
+  );
+
+  return (
+    <HoverHelp hint={description ? `${label} proposal: ${description}` : `${label} proposal`} variant="icon">
+      {badge}
+    </HoverHelp>
   );
 };

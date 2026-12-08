@@ -56,6 +56,7 @@ export enum ProposalType {
   ASSET_WHITELIST_UPDATE = 'asset_whitelist_update',
   ACQUIRE_EXPANSION = 'acquire_expansion',
   INDEX_REWEIGHT = 'index_reweight',
+  STOP_RECURRING_EXPANSION = 'stop_recurring_expansion',
 }
 
 export const ProposalTypeLabels = {
@@ -69,6 +70,7 @@ export const ProposalTypeLabels = {
   [ProposalType.ASSET_WHITELIST_UPDATE]: 'Update Asset Whitelist',
   [ProposalType.ACQUIRE_EXPANSION]: 'Acquire Expansion',
   [ProposalType.INDEX_REWEIGHT]: 'Index Re-weight',
+  [ProposalType.STOP_RECURRING_EXPANSION]: 'Stop Recurring Expansion',
 };
 
 export enum ClaimStatus {
