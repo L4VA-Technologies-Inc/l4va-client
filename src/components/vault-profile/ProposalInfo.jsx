@@ -489,7 +489,9 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
           if (acquireExpansionConfig.noMax) {
             acquireExpansionItems.push({
               label: `${nativeLabel} Limit`,
-              value: 'No limit',
+              // Robinhood: "No Max" removes only the ETH maximum. One expansion can still mint at most
+              // a set share of the VT supply, which limits the ETH it can take.
+              value: isEvm ? 'No ETH maximum (the vault token cap per expansion still applies)' : 'No limit',
             });
           } else if (acquireExpansionConfig.maxAda) {
             const maxAdaAmount = acquireExpansionConfig.maxAda / 1000000; // stored × 1e6 → ADA / ETH

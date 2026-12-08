@@ -85,8 +85,24 @@ export const AcquireModal = ({ vault, onClose }) => {
   const expansionLeft = hasExpansionMax
     ? Math.max(0, Math.floor((expansionMax - expansionRaised) * 10 ** maxInputDecimals) / 10 ** maxInputDecimals)
     : Infinity;
+  // Robinhood V13: one expansion can mint at most a set share of the VT supply. At a fixed price the
+  // API gives the ETH that still fits under it (acquires in progress counted). "No Max" does not lift it.
+  const vtCap = isAcquireExpansion && isEth ? Number(vault.acquireExpansionVtCap) || 0 : 0;
+  const vtCapLeft = vault.acquireExpansionVtLeft;
+  const hasVtCapEthLeft =
+    vtCap > 0 && vault.acquireExpansionVtCapEthLeft !== undefined && vault.acquireExpansionVtCapEthLeft !== null;
+  const vtCapEthLeft = hasVtCapEthLeft
+    ? Math.max(
+        0,
+        Math.floor(Number(vault.acquireExpansionVtCapEthLeft) * 10 ** maxInputDecimals) / 10 ** maxInputDecimals
+      )
+    : Infinity;
+  const vtCapPct = (Number(vault.evmMaxExpansionBps) || 0) / 100;
+  // Which limit is tighter decides the message the user sees.
+  const vtCapBinds = hasVtCapEthLeft && vtCapEthLeft < expansionLeft;
   // Less than one minimum acquire left means nothing more fits; the backend closes the window then.
-  const expansionRemaining = expansionLeft < minAcquire ? 0 : expansionLeft;
+  const expansionFits = Math.min(expansionLeft, vtCapEthLeft);
+  const expansionRemaining = expansionFits < minAcquire ? 0 : expansionFits;
   // NAV pricing is set at close; until then the estimate uses the index's live value per VT.
   const isNavPricing = isAcquireExpansion && vault.acquireExpansionPriceType === 'nav';
   const { data: indexOverview } = useVaultIndex(vault?.id, isNavPricing);
@@ -356,13 +372,52 @@ export const AcquireModal = ({ vault, onClose }) => {
                   token allocation
                 </div>
               )}
-              {hasExpansionMax && (
+              {hasExpansionMax && !vtCapBinds && (
                 <div
                   className={`mt-3 text-xs ${effectiveAmount > expansionRemaining ? 'text-red-400' : 'text-zinc-400'}`}
                 >
                   {expansionRemaining > 0
                     ? `This acquire expansion accepts up to ${formatNum(expansionRemaining, maxInputDecimals)} ${assetSymbol} more (${formatNum(expansionRaised, maxInputDecimals)} of ${formatNum(expansionMax, maxInputDecimals)} ${assetSymbol} raised).`
                     : 'This acquire expansion has reached its maximum.'}
+                </div>
+              )}
+              {vtCap > 0 && (
+                <div
+                  className={`mt-3 text-xs ${
+                    vtCapBinds && effectiveAmount > expansionRemaining
+                      ? 'text-red-400'
+                      : vtCapBinds
+                        ? 'text-yellow-400'
+                        : 'text-zinc-400'
+                  }`}
+                >
+                  <div>
+                    Vault token cap:{' '}
+                    {vtCapLeft !== undefined && vtCapLeft !== null
+                      ? `${formatNum(vtCapLeft, 0)} of ${formatNum(vtCap, 0)} VT left`
+                      : `${formatNum(vtCap, 0)} VT max`}
+                    {vtCapPct > 0 ? ` (one expansion can mint up to ${vtCapPct}% of the supply)` : ''}.
+                  </div>
+                  {hasVtCapEthLeft &&
+                    (vtCapEthLeft < minAcquire ? (
+                      <div>The cap is reached: no more {assetSymbol} can be accepted in this expansion.</div>
+                    ) : (
+                      <div>
+                        At the fixed price that is up to {formatNum(vtCapEthLeft, maxInputDecimals)} {assetSymbol} more
+                        {inputCurrency === 'usd' && hasRealPrice
+                          ? ` (≈ $${formatNum(vtCapEthLeft * nativePrice)})`
+                          : ''}
+                        , counting acquires still in progress
+                        {vault.acquireExpansionNoMax
+                          ? '. This applies even though the proposal has no ETH maximum.'
+                          : '.'}
+                      </div>
+                    ))}
+                  {!hasVtCapEthLeft && (
+                    <div>
+                      The VT price is set at close, so {assetSymbol} above the cap may not all receive vault tokens.
+                    </div>
+                  )}
                 </div>
               )}
               {!isEth && maxAcquireAmount < 10000000 && (
@@ -475,8 +530,10 @@ export const AcquireModal = ({ vault, onClose }) => {
               >
                 {!isEth && wallet.isUpdatingUtxos
                   ? 'Updating UTXOs...'
-                  : hasExpansionMax && expansionRemaining <= 0 && status === 'idle'
-                    ? 'MAXIMUM REACHED'
+                  : (hasExpansionMax || hasVtCapEthLeft) && expansionRemaining <= 0 && status === 'idle'
+                    ? vtCapBinds
+                      ? 'VAULT TOKEN CAP REACHED'
+                      : 'MAXIMUM REACHED'
                     : status === 'idle'
                       ? 'ACQUIRE'
                       : status.toUpperCase()}
