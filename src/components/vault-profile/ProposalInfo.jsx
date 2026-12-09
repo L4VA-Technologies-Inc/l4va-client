@@ -31,7 +31,11 @@ import {
   buildEvmTerminationSteps,
   TERMINATION_OUTCOME_SUMMARY,
 } from '@/components/modals/CreateProposalModal/terminationOutcome.js';
-import { buildEvmOutcome } from '@/components/modals/CreateProposalModal/acquireExpansionOutcome.js';
+import {
+  buildCardanoOutcome,
+  buildEvmOutcome,
+} from '@/components/modals/CreateProposalModal/acquireExpansionOutcome.js';
+import { buildExpansionOutcome } from '@/components/modals/CreateProposalModal/expansionOutcome.js';
 import {
   useBuildVoteFeePayment,
   useBuildVoteFeeTransaction,
@@ -639,22 +643,45 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
 
   // Same "What happens if this passes" block as in the create modal, shown for every status.
   const acquireExpansionCfg = proposalInfo?.metadata?.acquireExpansion;
-  const acquireExpansionOutcome =
-    proposalInfo.proposalType === 'acquire_expansion' &&
-    proposalInfo?.vault?.chainType === ChainType.ROBINHOOD &&
-    acquireExpansionCfg
-      ? buildEvmOutcome({
-          duration: acquireExpansionCfg.noLimit ? null : acquireExpansionCfg.duration,
-          maxEth: (Number(acquireExpansionCfg.maxAda) || 0) / 1e6,
-          noMax: !!acquireExpansionCfg.noMax,
-          price: Number(acquireExpansionCfg.limitPrice) || 0,
-          supply: 0,
-          ticker: proposalInfo?.vault?.vault_token_ticker,
-          isIndex: proposalInfo?.vault?.vaultArchetype === 'index_weighted',
-          nav: acquireExpansionCfg.priceType === 'nav',
-          recurring: acquireExpansionCfg.recurring ?? null,
-        })
-      : null;
+  const isEvmProposalVault = proposalInfo?.vault?.chainType === ChainType.ROBINHOOD;
+  const expansionCfg = proposalInfo?.metadata?.expansion;
+  const expansionOutcome =
+    proposalInfo.proposalType === 'acquire_expansion' && acquireExpansionCfg
+      ? isEvmProposalVault
+        ? buildEvmOutcome({
+            duration: acquireExpansionCfg.noLimit ? null : acquireExpansionCfg.duration,
+            maxEth: (Number(acquireExpansionCfg.maxAda) || 0) / 1e6,
+            noMax: !!acquireExpansionCfg.noMax,
+            price: Number(acquireExpansionCfg.limitPrice) || 0,
+            supply: 0,
+            ticker: proposalInfo?.vault?.vault_token_ticker,
+            isIndex: proposalInfo?.vault?.vaultArchetype === 'index_weighted',
+            nav: acquireExpansionCfg.priceType === 'nav',
+            recurring: acquireExpansionCfg.recurring ?? null,
+          })
+        : buildCardanoOutcome({
+            duration: acquireExpansionCfg.noLimit ? null : acquireExpansionCfg.duration,
+            maxAda: (Number(acquireExpansionCfg.maxAda) || 0) / 1e6,
+            noMax: !!acquireExpansionCfg.noMax,
+            priceType: acquireExpansionCfg.priceType,
+            price: Number(acquireExpansionCfg.limitPrice) || 0,
+            supply: 0,
+            ticker: proposalInfo?.vault?.vault_token_ticker,
+          })
+      : proposalInfo.proposalType === 'expansion' && expansionCfg
+        ? buildExpansionOutcome({
+            assetNames: expansionCfg.evmAssets?.length
+              ? expansionCfg.evmAssets.map(a => a.label || a.contractAddress)
+              : (expansionCfg.policyIds || []).map((id, i) => expansionCfg.labels?.[i] || id),
+            duration: expansionCfg.noLimit ? null : expansionCfg.duration,
+            assetMax: Number(expansionCfg.assetMax) || 0,
+            noMax: !!expansionCfg.noMax,
+            priceType: expansionCfg.priceType,
+            limitPrice: Number(expansionCfg.limitPrice) || 0,
+            ticker: proposalInfo?.vault?.vault_token_ticker,
+            isEvm: isEvmProposalVault,
+          })
+        : null;
   // One page: voting, the tally and the details are shown together.
   const showVotePanel = true;
   const showResultsPanel = true;
@@ -809,18 +836,18 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
               </div>
             </div>
           </div>
-          {acquireExpansionOutcome && (
+          {expansionOutcome && (
             <div className={`order-4 ${showResultsPanel ? '' : 'hidden'}`}>
               <ProposalOutcome
                 defaultCollapsed
-                storageKey="acquire-expansion"
+                storageKey={proposalInfo.proposalType === 'expansion' ? 'expansion' : 'acquire-expansion'}
                 title={
                   ['active', 'upcoming'].includes(proposalInfo.status)
                     ? 'What happens if this passes'
                     : 'What this proposal does'
                 }
-                summary={acquireExpansionOutcome.summary}
-                steps={acquireExpansionOutcome.steps}
+                summary={expansionOutcome.summary}
+                steps={expansionOutcome.steps}
               />
             </div>
           )}

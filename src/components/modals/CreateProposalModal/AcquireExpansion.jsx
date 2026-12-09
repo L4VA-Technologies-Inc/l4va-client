@@ -8,7 +8,10 @@ import { LavaCheckbox } from '@/components/shared/LavaCheckbox';
 import { HoverHelp } from '@/components/shared/HoverHelp';
 import { ProposalOutcome } from '@/components/modals/CreateProposalModal/ProposalOutcome.jsx';
 import { isIndexVault } from '@/components/vaults/index/indexVault.utils';
-import { buildEvmOutcome } from '@/components/modals/CreateProposalModal/acquireExpansionOutcome.js';
+import {
+  buildCardanoOutcome,
+  buildEvmOutcome,
+} from '@/components/modals/CreateProposalModal/acquireExpansionOutcome.js';
 import { MIN_EXPANSION_DURATION_MS } from '@/components/vaults/constants/vaults.constants';
 import { ChainType } from '@/utils/types';
 import { useNativePrices, useVaultIndex } from '@/services/api/queries';
@@ -118,17 +121,27 @@ export default function AcquireExpansion({ onDataChange, error, vault }) {
     ? ` Converted at today's rate (1 ETH = $${ethUsd.toLocaleString('en', { maximumFractionDigits: 2 })}). The proposal stores ETH, so the USD value will change with the price.`
     : '';
 
-  const evmOutcome = buildEvmOutcome({
-    duration,
-    maxEth: parseFloat(maxAda) || 0,
-    noMax,
-    price: priceType === 'limit' ? parseFloat(limitPrice) || 0 : 0,
-    supply: Number(vault?.ftTokenSupply) || 0,
-    ticker: vault?.vaultTokenTicker,
-    isIndex: isIndexVault(vault),
-    nav: priceType === 'nav',
-    recurring: isRecurring ? { intervalHours, maxRounds: parseInt(maxRounds, 10) || null } : null,
-  });
+  const outcome = isEvmVault
+    ? buildEvmOutcome({
+        duration,
+        maxEth: parseFloat(maxAda) || 0,
+        noMax,
+        price: priceType === 'limit' ? parseFloat(limitPrice) || 0 : 0,
+        supply: Number(vault?.ftTokenSupply) || 0,
+        ticker: vault?.vaultTokenTicker,
+        isIndex: isIndexVault(vault),
+        nav: priceType === 'nav',
+        recurring: isRecurring ? { intervalHours, maxRounds: parseInt(maxRounds, 10) || null } : null,
+      })
+    : buildCardanoOutcome({
+        duration,
+        maxAda: parseFloat(maxAda) || 0,
+        noMax,
+        priceType,
+        price: parseFloat(limitPrice) || 0,
+        supply: Number(vault?.ftTokenSupply) || 0,
+        ticker: vault?.vaultTokenTicker,
+      });
 
   // V13 Robinhood vaults: one expansion can mint at most `maxExpansionBps` of the VT supply. "No Max"
   // only removes the ETH maximum; this cap still applies, so show it and what it means in ETH.
@@ -638,9 +651,7 @@ export default function AcquireExpansion({ onDataChange, error, vault }) {
           </div>
         </div> */}
 
-        {isEvmVault && (
-          <ProposalOutcome storageKey="acquire-expansion" summary={evmOutcome.summary} steps={evmOutcome.steps} />
-        )}
+        <ProposalOutcome storageKey="acquire-expansion" summary={outcome.summary} steps={outcome.steps} />
       </div>
     </div>
   );
