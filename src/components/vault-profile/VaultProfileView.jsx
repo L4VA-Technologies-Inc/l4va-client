@@ -1,4 +1,4 @@
-import { Copy, EyeIcon, User, Share, BarChart3, Info, Pencil } from 'lucide-react';
+import { Copy, EyeIcon, User, Share, BarChart3, Info, Pencil, Lock } from 'lucide-react';
 import { useState, useRef, useEffect, lazy, Suspense } from 'react';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import toast from 'react-hot-toast';
@@ -609,6 +609,22 @@ export const VaultProfileView = ({ vault, activeTab: initialTab }) => {
               </HintTooltip>
             )}
             <VaultTypeBadge vault={vault} variant="icon" />
+            {(vault.privacy === 'private' || vault.privacy === 'semi-private') && (
+              <HintTooltip
+                content={
+                  vault.privacy === 'private'
+                    ? 'Private vault · only whitelisted wallets can contribute and acquire'
+                    : 'Semi-private vault · contributing or acquiring is limited to whitelisted wallets'
+                }
+              >
+                <span className="bg-steel-850 px-2 py-1 rounded-full text-sm flex items-center justify-center gap-1 h-7 min-w-[28px]">
+                  <Lock
+                    className="w-4 h-4 text-orange-500"
+                    aria-label={vault.privacy === 'private' ? 'Private vault' : 'Semi-private vault'}
+                  />
+                </span>
+              </HintTooltip>
+            )}
             <HintTooltip content="Total views">
               <span className="bg-steel-850 px-2 py-1 rounded-full text-sm capitalize flex items-center justify-center gap-1 h-7">
                 <EyeIcon className="w-4 h-4 text-orange-500" />
