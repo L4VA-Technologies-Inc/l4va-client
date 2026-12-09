@@ -227,16 +227,6 @@ export default function AcquireExpansion({ onDataChange, error, vault }) {
   return (
     <div className="space-y-6">
       <div className="space-y-6">
-        <h3 className="text-lg font-medium text-white">Acquire Expansion Configuration</h3>
-
-        <div className="p-4 bg-steel-700 rounded-lg">
-          <p className="text-sm text-gray-300">
-            <strong>Acquire Expansion</strong> allows the vault to reopen for new {currencyLabel} contributions in
-            exchange for newly minted vault tokens. Users send {currencyLabel} and receive VT based on the pricing model
-            selected below.
-          </p>
-        </div>
-
         {/* Duration */}
         <div>
           <div className="flex items-center justify-between mb-2">

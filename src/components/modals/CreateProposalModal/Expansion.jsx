@@ -7,6 +7,8 @@ import { LavaCheckbox } from '@/components/shared/LavaCheckbox';
 import { formatPolicyId } from '@/utils/core.utils';
 import { MIN_EXPANSION_DURATION_MS } from '@/components/vaults/constants/vaults.constants';
 import { ChainType } from '@/utils/types';
+import { ProposalOutcome } from '@/components/modals/CreateProposalModal/ProposalOutcome.jsx';
+import { buildExpansionOutcome } from '@/components/modals/CreateProposalModal/expansionOutcome.js';
 
 export default function Expansion({ onDataChange, error, vault }) {
   const isEvmVault = vault?.chainType === ChainType.ROBINHOOD;
@@ -85,6 +87,17 @@ export default function Expansion({ onDataChange, error, vault }) {
     isEvmVault,
   ]);
 
+  const outcome = buildExpansionOutcome({
+    assetNames: (isEvmVault ? evmAssets : selectedPolicies).map(a => a.label),
+    duration: noLimit ? null : duration,
+    assetMax: parseInt(assetMax) || 0,
+    noMax,
+    priceType,
+    limitPrice: parseFloat(limitPrice) || 0,
+    ticker: vault?.vaultTokenTicker,
+    isEvm: isEvmVault,
+  });
+
   const handlePolicyChange = values => {
     const policyObjects = values.map(value => {
       const option = whitelistedPolicies.find(opt => opt.value === value);
@@ -96,15 +109,6 @@ export default function Expansion({ onDataChange, error, vault }) {
   return (
     <div className="space-y-6">
       <div className="space-y-4">
-        <h3 className="text-lg font-medium text-white">Expansion Configuration</h3>
-
-        <div className="p-4 bg-steel-700 rounded-lg">
-          <p className="text-sm text-gray-300">
-            <strong>Vault Expansion</strong> allows the vault to reopen for new asset contributions in exchange for
-            newly minted vault tokens. Configure the parameters below to set the framework for accepting new assets.
-          </p>
-        </div>
-
         {/* Asset selection — Cardano: policy multiselect; EVM: contract address input */}
         {isEvmVault ? (
           <div>
@@ -295,41 +299,7 @@ export default function Expansion({ onDataChange, error, vault }) {
           )}
         </div>
 
-        {/* Summary Box */}
-        <div className="p-4 bg-primary/10 border border-primary/30 rounded-lg">
-          <h4 className="text-sm font-semibold text-primary mb-2">Expansion Summary</h4>
-          <div className="space-y-1 text-sm text-gray-300">
-            <p>
-              <span className="text-gray-400">Collections:</span>{' '}
-              {isEvmVault
-                ? evmAssets.length > 0
-                  ? `${evmAssets.length} contract(s)`
-                  : 'None added'
-                : selectedPolicies.length > 0
-                  ? `${selectedPolicies.length} selected`
-                  : 'None selected'}
-            </p>
-            <p>
-              <span className="text-gray-400">Duration:</span>{' '}
-              {noLimit
-                ? 'No limit'
-                : duration
-                  ? `${Math.floor(duration / 86400000)}d ${Math.floor((duration % 86400000) / 3600000)}h ${Math.floor((duration % 3600000) / 60000)}m`
-                  : 'Not set'}
-            </p>
-            <p>
-              <span className="text-gray-400">Max Assets:</span> {noMax ? 'Unlimited' : assetMax || 'Not set'}
-            </p>
-            <p>
-              <span className="text-gray-400">Pricing:</span>{' '}
-              {priceType === 'market'
-                ? 'Market price (fair value)'
-                : limitPrice
-                  ? `${limitPrice} VT per asset`
-                  : 'Not set'}
-            </p>
-          </div>
-        </div>
+        <ProposalOutcome storageKey="expansion" summary={outcome.summary} steps={outcome.steps} />
       </div>
     </div>
   );
