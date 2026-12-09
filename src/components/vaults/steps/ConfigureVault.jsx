@@ -14,7 +14,7 @@ import {
   INDEX_VAULT_TAGS_OPTIONS,
   VAULT_PRIVACY_TYPES,
   PRIVACY_HINT,
-  PUBLIC_ONLY_PRIVACY_HINT,
+  ACQUIRE_ONLY_PRIVACY_HINT,
 } from '@/components/vaults/constants/vaults.constants';
 import { useNetwork } from '@/hooks/useNetwork';
 import { useCurrency } from '@/hooks/useCurrency';
@@ -159,7 +159,7 @@ export const ConfigureVault = ({
                 options={privacyOptions}
                 value={data.privacy || ''}
                 onChange={value => updateField('privacy', value)}
-                hint={isCardano ? PRIVACY_HINT : PUBLIC_ONLY_PRIVACY_HINT}
+                hint={isAcquireOnlyVault ? ACQUIRE_ONLY_PRIVACY_HINT : PRIVACY_HINT}
               />
               {errors.privacy && <p className="text-red-600 mt-2 text-sm">{errors.privacy}</p>}
             </div>
