@@ -733,12 +733,12 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
                 endDate={proposalInfo?.endDate}
                 proposalStatus={proposalInfo.status}
               />
-              <HintTooltip content="Share proposal link">
+              <HintTooltip content="Share proposal link" className="ml-auto">
                 <button
                   type="button"
                   aria-label="Share proposal link"
                   onClick={handleShareProposalLink}
-                  className="ml-auto bg-steel-850 px-2 py-1 rounded-full text-sm flex items-center justify-center gap-1 hover:bg-steel-750 transition-colors h-7 min-w-[28px]"
+                  className="bg-steel-850 px-2 py-1 rounded-full text-sm flex items-center justify-center gap-1 hover:bg-steel-750 transition-colors h-7 min-w-[28px]"
                 >
                   <Share className="w-4 h-4 text-orange-500" />
                 </button>
