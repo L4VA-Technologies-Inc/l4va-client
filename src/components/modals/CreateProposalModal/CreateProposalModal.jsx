@@ -69,6 +69,8 @@ const initialProposalData = {
 export const CreateProposalModal = ({ onClose, isOpen, vault }) => {
   const isEvmVault = vault?.chainType === ChainType.ROBINHOOD;
   const isIndex = isIndexVault(vault);
+  // API minimum depends on holder count (small vaults can vote in 1 hour); fall back to the static bound.
+  const minVotingMs = vault?.minVotingDurationMs ?? MIN_TIME_FOR_VOTING;
   // While an index vault's basket buy is trading the API refuses proposals; say why instead of
   // letting Create fail.
   const { data: indexOverview } = useVaultIndex(vault?.id, isEvmVault && isIndex && isOpen);
@@ -205,9 +207,9 @@ export const CreateProposalModal = ({ onClose, isOpen, vault }) => {
     }
 
     // Validate voting duration constraints
-    if (proposalDuration && (proposalDuration < MIN_TIME_FOR_VOTING || proposalDuration > MAX_TIME_FOR_VOTING)) {
+    if (proposalDuration && (proposalDuration < minVotingMs || proposalDuration > MAX_TIME_FOR_VOTING)) {
       toast.error(
-        `Voting duration must be between ${formatDurationHuman(MIN_TIME_FOR_VOTING)} and ${formatDurationHuman(
+        `Voting duration must be between ${formatDurationHuman(minVotingMs)} and ${formatDurationHuman(
           MAX_TIME_FOR_VOTING
         )}. Please adjust the voting period.`,
         { duration: 5000 }
@@ -724,9 +726,8 @@ export const CreateProposalModal = ({ onClose, isOpen, vault }) => {
             <div className="mt-8">
               <h4 className="text-lg font-medium mb-1">Voting Period</h4>
               <p className="text-sm text-dark-100 mb-4">
-                Voting stays open for {formatDurationHuman(MIN_TIME_FOR_VOTING)} to{' '}
-                {formatDurationHuman(MAX_TIME_FOR_VOTING)}. Longer windows give holders across time zones a fair chance
-                to take part.
+                Voting stays open for {formatDurationHuman(minVotingMs)} to {formatDurationHuman(MAX_TIME_FOR_VOTING)}.
+                Longer windows give holders across time zones a fair chance to take part.
               </p>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center text-sm">
                 <div className="flex-1 relative">
@@ -745,7 +746,7 @@ export const CreateProposalModal = ({ onClose, isOpen, vault }) => {
                     value={proposalDuration}
                     onChange={value => setProposalDuration(value)}
                     placeholder="Set Voting Period"
-                    minMs={MIN_TIME_FOR_VOTING}
+                    minMs={minVotingMs}
                     maxMs={MAX_TIME_FOR_VOTING}
                     error={error && !proposalDuration}
                     variant={'steel'}

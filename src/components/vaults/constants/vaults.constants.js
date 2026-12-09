@@ -24,7 +24,8 @@ const environment = import.meta.env.VITE_CARDANO_NETWORK;
 
 // Contribution / acquire window bounds come from the API vault spec (system settings + env
 // overrides applied there): see fieldMin/fieldMax in vaultSpecBounds.js.
-export const MIN_TIME_FOR_VOTING = environment === environments.PREPROD ? 300000 : 172800000; // 5 min (preprod) / 48 hours (mainnet)
+// Fallback only: the API sends each vault's minimum (minVotingDurationMs), 1 hour for vaults with fewer than 10 holders.
+export const MIN_TIME_FOR_VOTING = environment === environments.PREPROD ? 300000 : 86400000; // 5 min (preprod) / 24 hours (mainnet)
 export const MAX_TIME_FOR_VOTING = 1209600000; // 14 days
 export const MIN_EXPANSION_DURATION_MS = 86400000; // 1 day
 
