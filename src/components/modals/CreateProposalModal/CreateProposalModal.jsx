@@ -78,8 +78,14 @@ export const CreateProposalModal = ({ onClose, isOpen, vault }) => {
   // A running recurring expansion: it can be stopped, and no one-off acquire expansion can start
   // (every round reads the latest acquire-expansion terms).
   const seriesRunning = ['active', 'paused'].includes(vault?.expansionSchedule?.status);
+  const isPlainExpansion = vault?.vaultStatus === VAULT_STATUSES.EXPANSION;
   const activeExecutionOptions = useMemo(() => {
-    if (!isEvmVault) return cardanoExecutionOptions;
+    if (!isEvmVault) {
+      // Cardano: a running (plain) expansion can be closed early by vote.
+      return isPlainExpansion
+        ? [{ value: 'cancel_expansion', label: 'Cancel Expansion' }, ...cardanoExecutionOptions]
+        : cardanoExecutionOptions;
+    }
     return isIndex
       ? [
           { value: 'index_reweight', label: 'Index Re-weight' },
@@ -95,16 +101,17 @@ export const CreateProposalModal = ({ onClose, isOpen, vault }) => {
           ...(seriesRunning ? [{ value: 'stop_recurring_expansion', label: 'Stop Recurring Expansion' }] : []),
         ]
       : evmExecutionOptions;
-  }, [isEvmVault, isIndex, seriesRunning]);
+  }, [isEvmVault, isIndex, seriesRunning, isPlainExpansion]);
   // Filter execution options based on vault status
-  // During expansion or acquire_expansion, only Distribution is allowed (doesn't extract from vault)
+  // During expansion or acquire_expansion, only Distribution is allowed (doesn't extract from vault),
+  // plus Cancel Expansion, which only ends the running expansion early.
   const availableExecutionOptions = useMemo(() => {
     const isExpansion =
       vault.vaultStatus === VAULT_STATUSES.EXPANSION || vault.vaultStatus === VAULT_STATUSES.ACQUIRE_EXPANSION;
 
     if (isExpansion) {
       return activeExecutionOptions.map(option => {
-        if (option.value === 'distribution') {
+        if (option.value === 'distribution' || option.value === 'cancel_expansion') {
           return option;
         }
         return {
@@ -191,6 +198,7 @@ export const CreateProposalModal = ({ onClose, isOpen, vault }) => {
       asset_whitelist_update: fees.proposalFeeAssetWhitelistUpdate,
       index_reweight: fees.proposalFeeMarketplaceAction, // Same fee as market actions (backend mirrors this)
       stop_recurring_expansion: fees.proposalFeeExpansion, // Same fee as expansion (backend mirrors this)
+      cancel_expansion: fees.proposalFeeExpansion, // Same fee as expansion (backend mirrors this)
       staking: fees.proposalFeeStaking,
       termination: fees.proposalFeeTermination,
       burning: fees.proposalFeeBurning,
@@ -707,6 +715,20 @@ export const CreateProposalModal = ({ onClose, isOpen, vault }) => {
             )}
             {selectedOption === 'index_reweight' && (
               <IndexReweight vault={vault} onDataChange={handleDataChange} error={error} />
+            )}
+            {selectedOption === 'cancel_expansion' && (
+              <div className="p-4 bg-steel-700 rounded-lg space-y-1">
+                <p className="text-sm text-gray-300">
+                  If this passes, the vault&apos;s running expansion closes right after execution. New contributions
+                  stop; assets contributed so far stay in the vault and their contributors receive VT as usual.
+                </p>
+                <p className="text-xs text-gray-400">
+                  {vault?.expansionNoLimit
+                    ? 'This expansion currently has no time limit.'
+                    : 'Use this to close the expansion before its scheduled end.'}
+                  {vault?.expansionNoMax ? ' It has no asset maximum.' : ''}
+                </p>
+              </div>
             )}
             {selectedOption === 'stop_recurring_expansion' && (
               <div className="p-4 bg-steel-700 rounded-lg space-y-1">

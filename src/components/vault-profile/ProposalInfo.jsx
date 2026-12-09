@@ -1,4 +1,4 @@
-import { CheckCircle, XCircle, Ellipsis, Download, Copy, Clock } from 'lucide-react';
+import { CheckCircle, XCircle, Ellipsis, Download, Copy } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useWallet } from '@ada-anvil/weld/react';
 import { useRouter } from '@tanstack/react-router';
@@ -31,7 +31,11 @@ import {
   buildEvmTerminationSteps,
   TERMINATION_OUTCOME_SUMMARY,
 } from '@/components/modals/CreateProposalModal/terminationOutcome.js';
-import { buildEvmOutcome } from '@/components/modals/CreateProposalModal/acquireExpansionOutcome.js';
+import {
+  buildCardanoOutcome,
+  buildEvmOutcome,
+} from '@/components/modals/CreateProposalModal/acquireExpansionOutcome.js';
+import { buildExpansionOutcome } from '@/components/modals/CreateProposalModal/expansionOutcome.js';
 import {
   useBuildVoteFeePayment,
   useBuildVoteFeeTransaction,
@@ -43,7 +47,7 @@ import {
 import { useAuth } from '@/lib/auth/auth';
 import { useModalControls } from '@/lib/modals/modal.context';
 import { useRefetchWhenProposalStatusMayChange } from '@/hooks/useRefetchWhenProposalStatusMayChange';
-import { getInProgressMessage, getTerminationStatusMessage } from '@/constants/proposalMessages';
+import { getInProgressMessage, getSuccessMessage, getTerminationStatusMessage } from '@/constants/proposalMessages';
 import { useCurrency } from '@/hooks/useCurrency';
 import { useRewardsWalletConnection } from '@/hooks/useRewardsWalletConnection';
 import { useEvmGovernanceFee } from '@/hooks/useEvmGovernanceFee';
@@ -474,6 +478,10 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
         return acquireExpansionItems;
       }
 
+      case 'cancel_expansion':
+      case 'stop_recurring_expansion':
+        return [executionOptions];
+
       case 'index_reweight': {
         const reweight = proposalInfo?.metadata?.indexReweight;
         return reweight
@@ -635,22 +643,51 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
 
   // Same "What happens if this passes" block as in the create modal, shown for every status.
   const acquireExpansionCfg = proposalInfo?.metadata?.acquireExpansion;
-  const acquireExpansionOutcome =
-    proposalInfo.proposalType === 'acquire_expansion' &&
-    proposalInfo?.vault?.chainType === ChainType.ROBINHOOD &&
-    acquireExpansionCfg
-      ? buildEvmOutcome({
-          duration: acquireExpansionCfg.noLimit ? null : acquireExpansionCfg.duration,
-          maxEth: (Number(acquireExpansionCfg.maxAda) || 0) / 1e6,
-          noMax: !!acquireExpansionCfg.noMax,
-          price: Number(acquireExpansionCfg.limitPrice) || 0,
-          supply: 0,
-          ticker: proposalInfo?.vault?.vault_token_ticker,
-          isIndex: proposalInfo?.vault?.vaultArchetype === 'index_weighted',
-          nav: acquireExpansionCfg.priceType === 'nav',
-          recurring: acquireExpansionCfg.recurring ?? null,
-        })
-      : null;
+  // Dilution is measured against the supply before the raise, so only while the vote is open:
+  // once an expansion has run, the supply already includes the new VT.
+  const outcomeSupply = ['active', 'upcoming'].includes(proposalInfo.status)
+    ? Number(proposalInfo?.vault?.ftTokenSupply) || 0
+    : 0;
+  const isEvmProposalVault = proposalInfo?.vault?.chainType === ChainType.ROBINHOOD;
+  const expansionCfg = proposalInfo?.metadata?.expansion;
+  const expansionOutcome =
+    proposalInfo.proposalType === 'acquire_expansion' && acquireExpansionCfg
+      ? isEvmProposalVault
+        ? buildEvmOutcome({
+            duration: acquireExpansionCfg.noLimit ? null : acquireExpansionCfg.duration,
+            maxEth: (Number(acquireExpansionCfg.maxAda) || 0) / 1e6,
+            noMax: !!acquireExpansionCfg.noMax,
+            price: Number(acquireExpansionCfg.limitPrice) || 0,
+            supply: outcomeSupply,
+            ticker: proposalInfo?.vault?.vault_token_ticker,
+            isIndex: proposalInfo?.vault?.vaultArchetype === 'index_weighted',
+            nav: acquireExpansionCfg.priceType === 'nav',
+            recurring: acquireExpansionCfg.recurring ?? null,
+          })
+        : buildCardanoOutcome({
+            duration: acquireExpansionCfg.noLimit ? null : acquireExpansionCfg.duration,
+            maxAda: (Number(acquireExpansionCfg.maxAda) || 0) / 1e6,
+            noMax: !!acquireExpansionCfg.noMax,
+            priceType: acquireExpansionCfg.priceType,
+            price: Number(acquireExpansionCfg.limitPrice) || 0,
+            supply: outcomeSupply,
+            ticker: proposalInfo?.vault?.vault_token_ticker,
+          })
+      : proposalInfo.proposalType === 'expansion' && expansionCfg
+        ? buildExpansionOutcome({
+            assetNames: expansionCfg.evmAssets?.length
+              ? expansionCfg.evmAssets.map(a => a.label || a.contractAddress)
+              : (expansionCfg.policyIds || []).map((id, i) => expansionCfg.labels?.[i] || id),
+            duration: expansionCfg.noLimit ? null : expansionCfg.duration,
+            assetMax: Number(expansionCfg.assetMax) || 0,
+            noMax: !!expansionCfg.noMax,
+            priceType: expansionCfg.priceType,
+            limitPrice: Number(expansionCfg.limitPrice) || 0,
+            ticker: proposalInfo?.vault?.vault_token_ticker,
+            isEvm: isEvmProposalVault,
+            supply: outcomeSupply,
+          })
+        : null;
   // One page: voting, the tally and the details are shown together.
   const showVotePanel = true;
   const showResultsPanel = true;
@@ -805,18 +842,18 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
               </div>
             </div>
           </div>
-          {acquireExpansionOutcome && (
+          {expansionOutcome && (
             <div className={`order-4 ${showResultsPanel ? '' : 'hidden'}`}>
               <ProposalOutcome
                 defaultCollapsed
-                storageKey="acquire-expansion"
+                storageKey={proposalInfo.proposalType === 'expansion' ? 'expansion' : 'acquire-expansion'}
                 title={
                   ['active', 'upcoming'].includes(proposalInfo.status)
                     ? 'What happens if this passes'
                     : 'What this proposal does'
                 }
-                summary={acquireExpansionOutcome.summary}
-                steps={acquireExpansionOutcome.steps}
+                summary={expansionOutcome.summary}
+                steps={expansionOutcome.steps}
               />
             </div>
           )}
@@ -846,7 +883,6 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
               // Passed, and runs on its own once the vault is ready (e.g. an expansion still running).
               <ProposalStatusTimeline
                 outcome={{
-                  icon: Clock,
                   tone: 'orange',
                   title: 'Waiting to run',
                   pill: 'Passed',
@@ -856,7 +892,6 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
             ) : proposalInfo?.executionError ? (
               <ProposalStatusTimeline
                 outcome={{
-                  icon: XCircle,
                   tone: 'rose',
                   title: 'Execution',
                   pill: 'Failed',
@@ -923,12 +958,6 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
                     {!selectedVote && <span className="text-xs text-gray-500">Select an option above to continue</span>}
                   </div>
                 )}
-
-                <div className="text-center text-sm text-gray-400 italic">
-                  * Voting power was calculated on{' '}
-                  {proposalInfo?.createdAt ? formatDateWithTime(proposalInfo.createdAt) : 'proposal creation'} and will
-                  not change during the voting period.
-                </div>
               </>
             ) : proposalInfo.status === 'upcoming' ? (
               <div className="text-center py-8 space-y-4">
@@ -984,10 +1013,18 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
                 timing={evmDistributionTiming}
                 chainType={proposalInfo?.vault?.chainType}
               />
+            ) : proposalInfo.status === 'executed' ? (
+              <ProposalStatusTimeline
+                outcome={{
+                  tone: 'emerald',
+                  title: 'Outcome',
+                  pill: 'Executed',
+                  text: getSuccessMessage(proposalInfo?.proposalType, proposalInfo?.vault),
+                }}
+              />
             ) : proposalInfo?.status === 'rejected' ? (
               <ProposalStatusTimeline
                 outcome={{
-                  icon: XCircle,
                   tone: 'rose',
                   title: 'Outcome',
                   pill: 'Rejected',

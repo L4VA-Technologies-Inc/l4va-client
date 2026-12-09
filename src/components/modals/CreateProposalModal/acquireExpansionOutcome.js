@@ -96,3 +96,49 @@ export function buildEvmOutcome({
       : `Opens the vault to buyers at a fixed ${vt}/ETH price${durationText ? ` for ${durationText}` : ''}.`;
   return { steps, summary };
 }
+
+/** Cardano acquire expansion, step by step, from the values entered so far (also used on the proposal page). */
+export function buildCardanoOutcome({ duration, maxAda, noMax, priceType, price, supply, ticker }) {
+  const durationText = formatDuration(duration);
+  const vt = ticker || 'VT';
+  const max = !noMax && maxAda > 0 ? maxAda : null;
+  const fixed = priceType === 'limit';
+  const newVtAtMax = fixed && max && price > 0 ? max * price : null;
+  const dilutionPct = newVtAtMax && supply > 0 ? (newVtAtMax / (supply + newVtAtMax)) * 100 : null;
+
+  const steps = [
+    {
+      title: durationText ? `The vault opens for ${durationText}.` : 'The vault opens for the set duration.',
+      detail: 'The window starts when the vote passes. It ends at that time, or earlier if the ADA maximum is reached.',
+    },
+    fixed
+      ? {
+          title: price > 0 ? `Buyers get ${formatCount(price)} ${vt} per 1 ADA.` : 'Buyers get VT at the limit price.',
+          detail: 'Anyone can send ADA while the window is open. The price is fixed by this proposal.',
+        }
+      : {
+          title: `Buyers get ${vt} at the market price.`,
+          detail: `Anyone can send ADA while the window is open. When it closes, each buyer's ADA is divided by the ${vt} price on Cardano DEXes at that time.`,
+        },
+    {
+      title: max ? `At most ${formatCount(max)} ADA is accepted.` : 'No ADA maximum.',
+      detail: max
+        ? 'Contributions that would go over it are refused. Once it is reached, the window closes and the new VT is minted to buyers.'
+        : 'The window takes any amount of ADA until it ends.',
+    },
+    {
+      title: 'Current holders are diluted.',
+      detail:
+        newVtAtMax != null
+          ? `If the maximum is reached, ${formatCount(newVtAtMax)} new ${vt} are minted` +
+            (dilutionPct != null ? `, about ${formatCount(dilutionPct)}% of the supply after the raise.` : '.') +
+            ' The ADA raised stays in the vault.'
+          : `New ${vt} is minted for every ADA raised. The ADA raised stays in the vault.`,
+    },
+  ];
+  const summary =
+    fixed && price > 0 && max
+      ? `Sells up to ${formatCount(newVtAtMax)} new ${vt} at ${formatCount(price)} ${vt}/ADA for up to ${formatCount(max)} ADA${durationText ? ` over ${durationText}` : ''}.`
+      : `Opens the vault to buyers at ${fixed ? `a fixed ${vt}/ADA price` : 'the market price'}${max ? `, up to ${formatCount(max)} ADA` : ''}${durationText ? ` for ${durationText}` : ''}.`;
+  return { steps, summary };
+}
