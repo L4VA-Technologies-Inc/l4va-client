@@ -271,16 +271,24 @@ export default function AcquireExpansion({ onDataChange, error, vault }) {
             <label className="flex items-center gap-1.5 text-sm font-medium text-gray-300">
               Maximum {inputLabel}*
               <HoverHelp
-                hint={`Total ${currencyLabel} that can be raised during this expansion window (max: ${maxAmount.toLocaleString()} ${currencyLabel}).${usdRateNote}`}
+                hint={`Total ${currencyLabel} that can be raised during this expansion window (max: ${maxAmount.toLocaleString()} ${currencyLabel}).${
+                  isEvmVault
+                    ? ' The window closes early once this is reached (not before 24 hours after it opens). It must fit under the vault token cap shown below.'
+                    : ''
+                }${usdRateNote}`}
               />
             </label>
-            <LavaCheckbox
-              name="acquireExpansionNoMax"
-              checked={noMax}
-              onChange={e => setNoMax(e.target.checked)}
-              description="No Max"
-              disabled={noLimit || priceType === 'nav'}
-            />
+            {/* Robinhood: no "No Max". One expansion can mint only a share of the VT supply, so there is
+                always a limit; the proposal states it in ETH and the window closes early at it. */}
+            {!isEvmVault && (
+              <LavaCheckbox
+                name="acquireExpansionNoMax"
+                checked={noMax}
+                onChange={e => setNoMax(e.target.checked)}
+                description="No Max"
+                disabled={noLimit || priceType === 'nav'}
+              />
+            )}
           </div>
           {!noMax ? (
             <>
@@ -303,6 +311,21 @@ export default function AcquireExpansion({ onDataChange, error, vault }) {
                 error={error && !maxAda}
                 endAdornment={unitSwitch}
               />
+              {vtCapEth > 0 && (
+                <button
+                  type="button"
+                  className="text-xs text-blue-400 hover:text-blue-300 mt-1"
+                  onClick={() => {
+                    // Rounded down so it never goes over the cap.
+                    const eth = Math.floor(vtCapEth * 1e6) / 1e6;
+                    setMaxAda(String(eth));
+                    if (usdMode) setMaxUsd((eth * ethUsd).toFixed(2));
+                  }}
+                >
+                  Use the most this expansion can take (≈ {+vtCapEth.toPrecision(4)} {currencyLabel}
+                  {ethUsd > 0 ? `, ≈ $${Math.floor(vtCapEth * ethUsd).toLocaleString()}` : ''})
+                </button>
+              )}
               {usdMode && parseFloat(maxUsd) > 0 && (
                 <p className="text-xs text-gray-400 mt-1">
                   {maxAda ? `≈ ${maxAda} ETH` : 'Too small: this is less than 0.000001 ETH.'}
@@ -443,8 +466,7 @@ export default function AcquireExpansion({ onDataChange, error, vault }) {
                 {vtCapPct > 0 ? ` (${vtCapPct}% of the supply)` : ''}
               </p>
               <p className="text-xs text-gray-400 mt-1">
-                One expansion can never mint more than this, even with &quot;No Max&quot; ticked. It stops accepting{' '}
-                {currencyLabel} once the cap is reached.
+                One expansion can never mint more than this, so the {currencyLabel} maximum above must fit under it.
               </p>
               {vtCapEth > 0 && (
                 <p className={`text-xs mt-1 ${maxOverVtCap ? 'text-red-300' : 'text-primary'}`}>
@@ -453,9 +475,7 @@ export default function AcquireExpansion({ onDataChange, error, vault }) {
                   {ethUsd > 0 && ` (≈ $${Math.floor(vtCapEth * ethUsd).toLocaleString()})`}.
                   {maxOverVtCap
                     ? ` Your maximum of ${maxEthNum.toLocaleString()} ${currencyLabel} is above that: lower it, or set fewer VT per 1 ${currencyLabel}.`
-                    : noMax
-                      ? ' With "No Max" ticked, this is the real limit.'
-                      : ''}
+                    : ''}
                 </p>
               )}
               {priceType === 'nav' && (
@@ -601,7 +621,7 @@ export default function AcquireExpansion({ onDataChange, error, vault }) {
             </p>
             <p>
               <span className="text-gray-400">Max {currencyLabel}:</span>{' '}
-              {noMax ? 'Unlimited' : maxAda ? `${parseFloat(maxAda).toLocaleString()} ₳` : 'Not set'}
+              {noMax ? 'Unlimited' : maxAda ? `${parseFloat(maxAda).toLocaleString()} ${currencyLabel}` : 'Not set'}
             </p>
             <p>
               <span className="text-gray-400">Pricing:</span>{' '}
