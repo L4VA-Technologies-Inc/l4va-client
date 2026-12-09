@@ -1,4 +1,4 @@
-import { CheckCircle, XCircle, Ellipsis, Download, Copy } from 'lucide-react';
+import { CheckCircle, XCircle, Ellipsis, Download, Copy, Share } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useWallet } from '@ada-anvil/weld/react';
 import { useRouter } from '@tanstack/react-router';
@@ -23,6 +23,7 @@ import { TerminationTimeline } from './TerminationActivityCard';
 import { ProposalEndDate } from './ProposalEndDate';
 import { VaultSkeleton } from './VaultSkeleton';
 
+import { HintTooltip } from '@/components/ui/HintTooltip';
 import { formatDateWithTime, formatDateTime } from '@/utils/core.utils';
 import { ChainType, ProposalTypeLabels } from '@/utils/types';
 import { ProposalOutcome } from '@/components/modals/CreateProposalModal/ProposalOutcome.jsx';
@@ -688,6 +689,29 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
             supply: outcomeSupply,
           })
         : null;
+  const handleShareProposalLink = async e => {
+    e.preventDefault();
+    // Same origin fallback as the vault share link: VITE_WEB_LINK is not set on every environment.
+    const origin = import.meta.env.VITE_WEB_LINK || window.location.origin;
+    const link = `${origin.replace(/\/$/, '')}/proposals/${proposalId}`;
+
+    const isMobile = /Android|iPhone|iPad|iPod|Opera Mini|IEMobile|WPDesktop/i.test(navigator.userAgent);
+
+    try {
+      if (isMobile && navigator.share) {
+        await navigator.share({ title: proposalInfo?.title, url: link });
+        toast.success('Link shared successfully');
+      } else {
+        await navigator.clipboard.writeText(link).then(
+          () => toast.success('Link copied to clipboard'),
+          () => toast.error('Could not copy to clipboard')
+        );
+      }
+    } catch (err) {
+      console.error('Error sharing proposal link:', err);
+    }
+  };
+
   // One page: voting, the tally and the details are shown together.
   const showVotePanel = true;
   const showResultsPanel = true;
@@ -709,6 +733,16 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
                 endDate={proposalInfo?.endDate}
                 proposalStatus={proposalInfo.status}
               />
+              <HintTooltip content="Share proposal link">
+                <button
+                  type="button"
+                  aria-label="Share proposal link"
+                  onClick={handleShareProposalLink}
+                  className="ml-auto bg-steel-850 px-2 py-1 rounded-full text-sm flex items-center justify-center gap-1 hover:bg-steel-750 transition-colors h-7 min-w-[28px]"
+                >
+                  <Share className="w-4 h-4 text-orange-500" />
+                </button>
+              </HintTooltip>
             </div>
             {proposalInfo?.status !== 'active' && (
               <>
