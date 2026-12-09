@@ -857,7 +857,9 @@ Semi-private Vault HH: Semi-private vaults can be configured to allow public or 
 `;
 
 // EVM chains only support public vaults for now, so the hint must not describe options the user can't pick.
-export const PUBLIC_ONLY_PRIVACY_HINT = `Public Vault HH: Public vaults allow anyone to contribute assets and acquire Vault Tokens.`;
+export const ACQUIRE_ONLY_PRIVACY_HINT = `Public Vault HH: Anyone can acquire Vault Tokens.\n
+Private Vault HH: Only wallets on the acquirer whitelist can acquire Vault Tokens.
+`;
 
 export const VALUE_METHOD_HINT = `Market / Floor Price: Vault value for reserve % purposes set equal to aggregated price of all assets in the vault at end of the Contribution Window.\n
 Fixed: Vault value for reserve % purposes set as fixed amount.
