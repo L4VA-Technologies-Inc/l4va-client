@@ -474,6 +474,10 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
         return acquireExpansionItems;
       }
 
+      case 'cancel_expansion':
+      case 'stop_recurring_expansion':
+        return [executionOptions];
+
       case 'index_reweight': {
         const reweight = proposalInfo?.metadata?.indexReweight;
         return reweight
