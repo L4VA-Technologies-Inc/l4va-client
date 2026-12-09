@@ -138,6 +138,16 @@ export default function AcquireExpansion({ onDataChange, error, vault }) {
   const vtCapEth = vtCapNow > 0 && fixedPriceNum > 0 ? vtCapNow / fixedPriceNum : 0;
   const maxEthNum = parseFloat(maxAda) || 0;
   const maxOverVtCap = vtCapEth > 0 && !noMax && maxEthNum > 0 && maxEthNum * fixedPriceNum > vtCapNow;
+  // Robinhood: the ETH maximum defaults to the most the VT cap allows at the entered price, and
+  // follows the price until the user types their own (lower) maximum.
+  const [maxTouched, setMaxTouched] = useState(false);
+  useEffect(() => {
+    if (!isEvmVault || maxTouched || !(vtCapEth > 0)) return;
+    // Rounded down so it never goes over the cap.
+    const eth = Math.floor(vtCapEth * 1e6) / 1e6;
+    setMaxAda(String(eth));
+    setMaxUsd(ethUsd > 0 ? (eth * ethUsd).toFixed(2) : '');
+  }, [isEvmVault, maxTouched, vtCapEth, ethUsd]);
 
   const priceTypeOptions = [
     ...(isNavVault ? [{ value: 'nav', label: 'NAV Price (index value per VT)' }] : []),
@@ -299,6 +309,7 @@ export default function AcquireExpansion({ onDataChange, error, vault }) {
                 step={isEvmVault ? 'any' : '1'}
                 value={usdMode ? maxUsd : maxAda}
                 onChange={value => {
+                  setMaxTouched(true);
                   if (usdMode) return onMaxUsdChange(value);
                   const numValue = parseFloat(value);
                   if (numValue > maxAmount) {
@@ -311,19 +322,14 @@ export default function AcquireExpansion({ onDataChange, error, vault }) {
                 error={error && !maxAda}
                 endAdornment={unitSwitch}
               />
-              {vtCapEth > 0 && (
+              {/* Shown only after the user changed the default maximum: resets it. */}
+              {vtCapEth > 0 && maxTouched && (
                 <button
                   type="button"
                   className="text-xs text-blue-400 hover:text-blue-300 mt-1"
-                  onClick={() => {
-                    // Rounded down so it never goes over the cap.
-                    const eth = Math.floor(vtCapEth * 1e6) / 1e6;
-                    setMaxAda(String(eth));
-                    if (usdMode) setMaxUsd((eth * ethUsd).toFixed(2));
-                  }}
+                  onClick={() => setMaxTouched(false)}
                 >
-                  Use the most this expansion can take (≈ {+vtCapEth.toPrecision(4)} {currencyLabel}
-                  {ethUsd > 0 ? `, ≈ $${Math.floor(vtCapEth * ethUsd).toLocaleString()}` : ''})
+                  Use max (≈ {+vtCapEth.toPrecision(4)} {currencyLabel})
                 </button>
               )}
               {usdMode && parseFloat(maxUsd) > 0 && (

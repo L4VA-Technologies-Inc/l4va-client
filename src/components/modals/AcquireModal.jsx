@@ -124,6 +124,23 @@ export const AcquireModal = ({ vault, onClose }) => {
 
   const acquireAmountNum = parseFloat(acquireAmount) || 0;
 
+  // MAX: the most that can be sent (wallet, per-transaction limit, expansion maximum, vault token cap),
+  // keeping enough in the wallet for the fee transfer and network gas.
+  const walletReserve = isEth
+    ? Number(formatEther(evmAcquireFeeWei)) + 0.0005
+    : (Number(vault.protocolAcquiresFeeAda) || 0) + 2;
+  const maxSendable = Math.max(0, Math.min(maxValue, walletBalance - walletReserve));
+  const maxSendableNative = Math.floor(maxSendable * 10 ** maxInputDecimals) / 10 ** maxInputDecimals;
+  const canUseMax = maxSendableNative >= minAcquire && (inputCurrency === 'native' || hasRealPrice);
+  const applyMax = () => {
+    if (!canUseMax) return;
+    setAcquireAmount(
+      inputCurrency === 'native'
+        ? String(maxSendableNative)
+        : String(Math.floor(maxSendableNative * nativePrice * 100) / 100)
+    );
+  };
+
   // ── Currency conversion ────────────────────────────────────────────────
   // Convert between USD and native (ETH/ADA) based on input mode
   const nativeAmount = inputCurrency === 'usd' ? acquireAmountNum / nativePrice : acquireAmountNum;
@@ -332,6 +349,14 @@ export const AcquireModal = ({ vault, onClose }) => {
                   value={acquireAmount}
                   onChange={handleAmountChange}
                 />
+                <button
+                  type="button"
+                  onClick={applyMax}
+                  disabled={!canUseMax}
+                  className="px-2 py-1 text-xs font-bold text-orange-500 border border-orange-500/50 rounded hover:bg-orange-500/10 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  MAX
+                </button>
                 <div className="flex flex-col gap-1">
                   <button
                     aria-label="Increase amount"
