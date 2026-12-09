@@ -3,7 +3,7 @@ import { useWallet } from '@ada-anvil/weld/react';
 import { useAccount, useBalance } from 'wagmi';
 import { formatEther, formatUnits, parseEther } from 'viem';
 import toast from 'react-hot-toast';
-import { ChevronUp, ChevronDown, ArrowLeftRight } from 'lucide-react';
+import { ArrowLeftRight } from 'lucide-react';
 
 import { robinhoodChain } from '@/lib/evm/wagmi.config';
 import PrimaryButton from '@/components/shared/PrimaryButton';
@@ -43,7 +43,6 @@ export const AcquireModal = ({ vault, onClose }) => {
   const assetSymbol = isEth ? 'ETH' : 'ADA';
   // Chain-appropriate input ergonomics: ETH is fractional, ADA is coarse.
   const minAcquire = isEth ? 0.001 : 5;
-  const stepAmount = isEth ? 0.01 : 1;
   const maxInputDecimals = isEth ? 6 : 2;
 
   // ── Price calculation for USD input mode ───────────────────────────────
@@ -314,17 +313,36 @@ export const AcquireModal = ({ vault, onClose }) => {
         </DialogHeader>
         <div className="flex flex-col p-6 space-y-6">
           <div className="space-y-6">
-            <div className="flex justify-between items-center">
-              <span>{assetSymbol} in wallet</span>
-              <span className="font-bold">
-                {formatNum(walletBalance, isEth ? 6 : 2)} {assetSymbol}
-              </span>
-            </div>
-            <div className="bg-steel-850 p-4 rounded-lg">
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="font-bold">Acquire</h3>
+            <div className="rounded-xl bg-steel-900/50 border border-steel-750 p-4">
+              <div className="flex items-center justify-between mb-2 text-xs text-dark-100">
+                <span>Acquire</span>
+                <div className="flex items-center gap-2">
+                  <span className="tabular-nums">
+                    Bal {formatNum(walletBalance, isEth ? 6 : 2)} {assetSymbol}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={applyMax}
+                    disabled={!canUseMax}
+                    title="Fill the most you can send (wallet, expansion and vault token cap)"
+                    className="rounded-full border border-steel-750 bg-steel-850 px-2 py-0.5 text-[11px] font-medium text-white transition-colors hover:border-steel-600 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-steel-750"
+                  >
+                    Max
+                  </button>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 rounded-md focus-within:ring-1 focus-within:ring-orange-500/50">
+                <input
+                  className="flex-1 min-w-0 bg-transparent text-2xl text-white font-medium outline-none tabular-nums placeholder:text-dark-100"
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="0.0"
+                  value={acquireAmount}
+                  onChange={handleAmountChange}
+                />
                 <button
                   type="button"
+                  title={inputCurrency === 'native' ? 'Enter the amount in USD' : `Enter the amount in ${assetSymbol}`}
                   onClick={() => {
                     // Toggle between native and USD input
                     const newMode = inputCurrency === 'native' ? 'usd' : 'native';
@@ -335,53 +353,11 @@ export const AcquireModal = ({ vault, onClose }) => {
                       setAcquireAmount(converted.toFixed(newMode === 'usd' ? 2 : maxInputDecimals));
                     }
                   }}
-                  className="flex items-center gap-1.5 px-2 py-1 text-sm text-blue-400 hover:text-blue-300 hover:bg-steel-700 rounded transition-colors"
+                  className="shrink-0 flex items-center gap-1.5 rounded-full border border-steel-750 bg-steel-850 px-3 py-1.5 text-sm text-white transition-colors hover:border-steel-600"
                 >
-                  <ArrowLeftRight size={14} />
-                  {inputCurrency === 'native' ? assetSymbol : 'USD'} →{' '}
-                  {inputCurrency === 'native' ? 'USD' : assetSymbol}
+                  {inputCurrency === 'native' ? assetSymbol : 'USD'}
+                  <ArrowLeftRight className="h-3.5 w-3.5 text-dark-100" />
                 </button>
-              </div>
-              <div className="flex items-center gap-4 rounded-md focus-within:ring-1 focus-within:ring-orange-500/50">
-                <input
-                  className="bg-transparent text-4xl w-full outline-none font-bold"
-                  type="text"
-                  value={acquireAmount}
-                  onChange={handleAmountChange}
-                />
-                <button
-                  type="button"
-                  onClick={applyMax}
-                  disabled={!canUseMax}
-                  className="px-2 py-1 text-xs font-bold text-orange-500 border border-orange-500/50 rounded hover:bg-orange-500/10 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  MAX
-                </button>
-                <div className="flex flex-col gap-1">
-                  <button
-                    aria-label="Increase amount"
-                    type="button"
-                    onClick={() => {
-                      const newValue = Math.min(parseFloat(acquireAmount || 0) + stepAmount, maxValue);
-                      setAcquireAmount(newValue.toString());
-                    }}
-                    className="p-1 hover:bg-steel-700 rounded transition-colors"
-                  >
-                    <ChevronUp className="transition-transform duration-200" size={20} />
-                  </button>
-                  <button
-                    aria-label="Decrease amount"
-                    type="button"
-                    onClick={() => {
-                      const newValue = Math.max(parseFloat(acquireAmount || 0) - stepAmount, 0);
-                      setAcquireAmount(newValue.toString());
-                    }}
-                    className="p-1 hover:bg-steel-700 rounded transition-colors"
-                  >
-                    <ChevronDown className="transition-transform duration-200" size={20} />
-                  </button>
-                </div>
-                <span className="text-2xl font-bold">{inputCurrency === 'native' ? assetSymbol : 'USD'}</span>
               </div>
               {acquireAmountNum > 0 && (
                 <div className="mt-2 text-sm text-zinc-400">
