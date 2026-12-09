@@ -96,6 +96,7 @@ export default function Expansion({ onDataChange, error, vault }) {
     limitPrice: parseFloat(limitPrice) || 0,
     ticker: vault?.vaultTokenTicker,
     isEvm: isEvmVault,
+    supply: Number(vault?.ftTokenSupply) || 0,
   });
 
   const handlePolicyChange = values => {

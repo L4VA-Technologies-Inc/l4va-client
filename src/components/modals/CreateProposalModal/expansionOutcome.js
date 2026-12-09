@@ -20,6 +20,7 @@ export function buildExpansionOutcome({
   limitPrice,
   ticker,
   isEvm,
+  supply = 0,
 }) {
   const durationText = formatDuration(duration);
   const vt = ticker || 'VT';
@@ -65,7 +66,11 @@ export function buildExpansionOutcome({
       title: 'Current holders are diluted.',
       detail:
         max && price
-          ? `If the maximum is reached, ${formatCount(max * price)} new ${vt} are minted. The contributed assets stay in the vault.`
+          ? `If the maximum is reached, ${formatCount(max * price)} new ${vt} are minted` +
+            (supply > 0
+              ? `, about ${formatCount(((max * price) / (supply + max * price)) * 100)}% of the supply after the raise.`
+              : '.') +
+            ' The contributed assets stay in the vault.'
           : `New ${vt} is minted for every asset contributed. The contributed assets stay in the vault.`,
     },
   ];

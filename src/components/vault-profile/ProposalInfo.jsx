@@ -643,6 +643,11 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
 
   // Same "What happens if this passes" block as in the create modal, shown for every status.
   const acquireExpansionCfg = proposalInfo?.metadata?.acquireExpansion;
+  // Dilution is measured against the supply before the raise, so only while the vote is open:
+  // once an expansion has run, the supply already includes the new VT.
+  const outcomeSupply = ['active', 'upcoming'].includes(proposalInfo.status)
+    ? Number(proposalInfo?.vault?.ftTokenSupply) || 0
+    : 0;
   const isEvmProposalVault = proposalInfo?.vault?.chainType === ChainType.ROBINHOOD;
   const expansionCfg = proposalInfo?.metadata?.expansion;
   const expansionOutcome =
@@ -653,7 +658,7 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
             maxEth: (Number(acquireExpansionCfg.maxAda) || 0) / 1e6,
             noMax: !!acquireExpansionCfg.noMax,
             price: Number(acquireExpansionCfg.limitPrice) || 0,
-            supply: 0,
+            supply: outcomeSupply,
             ticker: proposalInfo?.vault?.vault_token_ticker,
             isIndex: proposalInfo?.vault?.vaultArchetype === 'index_weighted',
             nav: acquireExpansionCfg.priceType === 'nav',
@@ -665,7 +670,7 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
             noMax: !!acquireExpansionCfg.noMax,
             priceType: acquireExpansionCfg.priceType,
             price: Number(acquireExpansionCfg.limitPrice) || 0,
-            supply: 0,
+            supply: outcomeSupply,
             ticker: proposalInfo?.vault?.vault_token_ticker,
           })
       : proposalInfo.proposalType === 'expansion' && expansionCfg
@@ -680,6 +685,7 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
             limitPrice: Number(expansionCfg.limitPrice) || 0,
             ticker: proposalInfo?.vault?.vault_token_ticker,
             isEvm: isEvmProposalVault,
+            supply: outcomeSupply,
           })
         : null;
   // One page: voting, the tally and the details are shown together.
@@ -952,12 +958,6 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
                     {!selectedVote && <span className="text-xs text-gray-500">Select an option above to continue</span>}
                   </div>
                 )}
-
-                <div className="text-center text-sm text-gray-400 italic">
-                  * Voting power was calculated on{' '}
-                  {proposalInfo?.createdAt ? formatDateWithTime(proposalInfo.createdAt) : 'proposal creation'} and will
-                  not change during the voting period.
-                </div>
               </>
             ) : proposalInfo.status === 'upcoming' ? (
               <div className="text-center py-8 space-y-4">
