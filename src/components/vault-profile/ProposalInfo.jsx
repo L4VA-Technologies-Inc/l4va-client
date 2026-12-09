@@ -1,4 +1,4 @@
-import { CheckCircle, XCircle, Ellipsis, Download, Copy, Clock } from 'lucide-react';
+import { CheckCircle, XCircle, Ellipsis, Download, Copy } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useWallet } from '@ada-anvil/weld/react';
 import { useRouter } from '@tanstack/react-router';
@@ -43,7 +43,7 @@ import {
 import { useAuth } from '@/lib/auth/auth';
 import { useModalControls } from '@/lib/modals/modal.context';
 import { useRefetchWhenProposalStatusMayChange } from '@/hooks/useRefetchWhenProposalStatusMayChange';
-import { getInProgressMessage, getTerminationStatusMessage } from '@/constants/proposalMessages';
+import { getInProgressMessage, getSuccessMessage, getTerminationStatusMessage } from '@/constants/proposalMessages';
 import { useCurrency } from '@/hooks/useCurrency';
 import { useRewardsWalletConnection } from '@/hooks/useRewardsWalletConnection';
 import { useEvmGovernanceFee } from '@/hooks/useEvmGovernanceFee';
@@ -846,7 +846,6 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
               // Passed, and runs on its own once the vault is ready (e.g. an expansion still running).
               <ProposalStatusTimeline
                 outcome={{
-                  icon: Clock,
                   tone: 'orange',
                   title: 'Waiting to run',
                   pill: 'Passed',
@@ -856,7 +855,6 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
             ) : proposalInfo?.executionError ? (
               <ProposalStatusTimeline
                 outcome={{
-                  icon: XCircle,
                   tone: 'rose',
                   title: 'Execution',
                   pill: 'Failed',
@@ -984,10 +982,18 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
                 timing={evmDistributionTiming}
                 chainType={proposalInfo?.vault?.chainType}
               />
+            ) : proposalInfo.status === 'executed' ? (
+              <ProposalStatusTimeline
+                outcome={{
+                  tone: 'emerald',
+                  title: 'Outcome',
+                  pill: 'Executed',
+                  text: getSuccessMessage(proposalInfo?.proposalType, proposalInfo?.vault),
+                }}
+              />
             ) : proposalInfo?.status === 'rejected' ? (
               <ProposalStatusTimeline
                 outcome={{
-                  icon: XCircle,
                   tone: 'rose',
                   title: 'Outcome',
                   pill: 'Rejected',
