@@ -36,9 +36,17 @@ const writeCollapsed = (key, collapsed) => {
  *   storageKey?: string,
  *   collapsible?: boolean,
  *   defaultCollapsed?: boolean,
+ *   title?: string,
  * }} props
  */
-export function ProposalOutcome({ steps, summary, storageKey, collapsible = true, defaultCollapsed = false }) {
+export function ProposalOutcome({
+  steps,
+  summary,
+  storageKey,
+  collapsible = true,
+  defaultCollapsed = false,
+  title = 'What happens if this passes',
+}) {
   const canCollapse = collapsible && !!storageKey;
   const [collapsed, setCollapsed] = useState(() => (canCollapse ? readCollapsed(storageKey, defaultCollapsed) : false));
 
@@ -49,7 +57,7 @@ export function ProposalOutcome({ steps, summary, storageKey, collapsible = true
     });
   };
 
-  const heading = <h4 className="text-white font-medium">What happens if this passes</h4>;
+  const heading = <h4 className="text-white font-medium">{title}</h4>;
 
   return (
     <div className="bg-steel-800 rounded-lg p-4 space-y-3 text-sm">

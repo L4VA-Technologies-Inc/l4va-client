@@ -9,7 +9,7 @@ import SecondaryButton from '../shared/SecondaryButton';
 
 import { ProposalField } from './ProposalInfo/ProposalField';
 import { ProposalListField } from './ProposalInfo/ProposalListField';
-import { MarketplaceActionsList, useTokenMeta } from './ProposalInfo/MarketplaceActionsList';
+import { MarketplaceActionsList } from './ProposalInfo/MarketplaceActionsList';
 import { AssetWhitelistUpdateList } from './ProposalInfo/AssetWhitelistUpdateList';
 import { IndexReweightSummary } from './ProposalInfo/IndexReweightSummary';
 import { EvmDistributionStatus } from './ProposalInfo/EvmDistributionStatus';
@@ -43,7 +43,7 @@ import {
 import { useAuth } from '@/lib/auth/auth';
 import { useModalControls } from '@/lib/modals/modal.context';
 import { useRefetchWhenProposalStatusMayChange } from '@/hooks/useRefetchWhenProposalStatusMayChange';
-import { getInProgressMessage, getSuccessMessage, getTerminationStatusMessage } from '@/constants/proposalMessages';
+import { getInProgressMessage, getTerminationStatusMessage } from '@/constants/proposalMessages';
 import { useCurrency } from '@/hooks/useCurrency';
 import { useRewardsWalletConnection } from '@/hooks/useRewardsWalletConnection';
 import { useEvmGovernanceFee } from '@/hooks/useEvmGovernanceFee';
@@ -130,8 +130,6 @@ const ProposalInfoSkeleton = () => (
   </div>
 );
 
-const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
-
 export const ProposalInfo = ({ proposalId, initialVote }) => {
   const { currencyLabel } = useCurrency();
   const { user } = useAuth();
@@ -167,10 +165,6 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
   const proposalNonFungibleTokensInfo = response?.data?.nonFungibleTokens;
   const marketplaceActionsInfo = response?.data?.marketplaceActions;
   // Robinhood market actions are Uniswap swaps: symbols come from the vault's tokens, not `assetName`.
-  const isEvmSwapProposal = (proposalInfo?.metadata?.marketplaceActions ?? []).some(
-    a => a?.market === 'Uniswap' && a?.inputAsset
-  );
-  const tokenMeta = useTokenMeta(isEvmSwapProposal ? proposalInfo?.vaultId : null);
   const [canVote, setCanVote] = useState(response?.data?.canVote);
   const votes = response?.data?.votes || [];
   const totalVotes = response?.data?.votes?.length;
@@ -207,83 +201,6 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
     });
   };
 
-  const getMarketplaceActionMessage = () => {
-    const actions = proposalInfo?.metadata?.marketplaceActions;
-    if (!actions || actions.length === 0) return 'All marketplace actions have been successfully executed.';
-
-    if (isEvmSwapProposal) {
-      const symbolOf = addr =>
-        tokenMeta.get(String(addr || '').toLowerCase())?.symbol ??
-        `${String(addr).slice(0, 6)}…${String(addr).slice(-4)}`;
-      const swaps = actions.filter(a => a?.inputAsset);
-      const outputs = [...new Set(swaps.map(a => symbolOf(a.expectedOutputAsset ?? ZERO_ADDRESS)))];
-      const sold = swaps.map(a => symbolOf(a.inputAsset)).join(', ');
-      return swaps.length === 1
-        ? `Swapped ${sold} for ${outputs[0]}.`
-        : `Swapped ${swaps.length} tokens for ${outputs.join(' / ')}: ${sold}.`;
-    }
-
-    const actionGroups = {
-      SELL: [],
-      BUY: [],
-      UNLIST: [],
-      UPDATE_LISTING: [],
-      OFFER: [],
-      CANCEL_OFFER: [],
-    };
-
-    // Group actions by type
-    actions.forEach(action => {
-      if (actionGroups[action.exec]) {
-        actionGroups[action.exec].push(action);
-      }
-    });
-
-    const messages = [];
-
-    if (actionGroups.SELL.length > 0) {
-      const count = actionGroups.SELL.length;
-      const names = actionGroups.SELL.map(a => a.assetName).join(', ');
-      messages.push(
-        count === 1 ? `Listed ${names} for sale on the marketplace.` : `Listed ${count} assets for sale: ${names}.`
-      );
-    }
-
-    if (actionGroups.BUY.length > 0) {
-      const count = actionGroups.BUY.length;
-      const names = actionGroups.BUY.map(a => a.assetName).join(', ');
-      messages.push(count === 1 ? `Purchased ${names} from the marketplace.` : `Purchased ${count} assets: ${names}.`);
-    }
-
-    if (actionGroups.UNLIST.length > 0) {
-      const count = actionGroups.UNLIST.length;
-      const names = actionGroups.UNLIST.map(a => a.assetName).join(', ');
-      messages.push(count === 1 ? `Unlisted ${names} from the marketplace.` : `Unlisted ${count} assets: ${names}.`);
-    }
-
-    if (actionGroups.UPDATE_LISTING.length > 0) {
-      const count = actionGroups.UPDATE_LISTING.length;
-      const names = actionGroups.UPDATE_LISTING.map(a => a.assetName).join(', ');
-      messages.push(
-        count === 1 ? `Updated listing price for ${names}.` : `Updated listing prices for ${count} assets: ${names}.`
-      );
-    }
-
-    if (actionGroups.OFFER.length > 0) {
-      const count = actionGroups.OFFER.length;
-      const names = actionGroups.OFFER.map(a => a.assetName).join(', ');
-      messages.push(count === 1 ? `Placed an offer for ${names}.` : `Placed offers for ${count} assets: ${names}.`);
-    }
-
-    if (actionGroups.CANCEL_OFFER.length > 0) {
-      const count = actionGroups.CANCEL_OFFER.length;
-      const names = actionGroups.CANCEL_OFFER.map(a => a.assetName).join(', ');
-      messages.push(count === 1 ? `Cancelled offer for ${names}.` : `Cancelled offers for ${count} assets: ${names}.`);
-    }
-
-    return messages.length > 0 ? messages.join(' ') : 'All marketplace actions have been successfully executed.';
-  };
-
   const informationItems = [
     {
       label: 'Proposer',
@@ -296,6 +213,14 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
     { label: 'Voting system', value: proposalInfo?.votingSystem ?? 'Single choice' },
     { label: 'Start at', value: proposalInfo?.startDate ? formatDateWithTime(proposalInfo.startDate) : 'N/A' },
     { label: 'End at', value: proposalInfo?.endDate ? formatDateWithTime(proposalInfo.endDate) : 'N/A' },
+    ...(proposalInfo?.status === 'executed'
+      ? [
+          {
+            label: 'Executed',
+            value: proposalInfo?.executionDate ? formatDateWithTime(proposalInfo.executionDate) : 'Yes',
+          },
+        ]
+      : []),
   ];
 
   const getProposalData = () => {
@@ -489,7 +414,9 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
           if (acquireExpansionConfig.noMax) {
             acquireExpansionItems.push({
               label: `${nativeLabel} Limit`,
-              value: 'No limit',
+              // Robinhood: "No Max" removes only the ETH maximum. One expansion can still mint at most
+              // a set share of the VT supply, which limits the ETH it can take.
+              value: isEvm ? 'No ETH maximum (the vault token cap per expansion still applies)' : 'No limit',
             });
           } else if (acquireExpansionConfig.maxAda) {
             const maxAdaAmount = acquireExpansionConfig.maxAda / 1000000; // stored × 1e6 → ADA / ETH
@@ -706,12 +633,11 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
     return <ProposalInfoSkeleton />;
   }
 
-  // Same "What happens if this passes" block as in the create modal, while the vote is still open.
+  // Same "What happens if this passes" block as in the create modal, shown for every status.
   const acquireExpansionCfg = proposalInfo?.metadata?.acquireExpansion;
   const acquireExpansionOutcome =
     proposalInfo.proposalType === 'acquire_expansion' &&
     proposalInfo?.vault?.chainType === ChainType.ROBINHOOD &&
-    ['active', 'upcoming'].includes(proposalInfo.status) &&
     acquireExpansionCfg
       ? buildEvmOutcome({
           duration: acquireExpansionCfg.noLimit ? null : acquireExpansionCfg.duration,
@@ -884,6 +810,11 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
               <ProposalOutcome
                 defaultCollapsed
                 storageKey="acquire-expansion"
+                title={
+                  ['active', 'upcoming'].includes(proposalInfo.status)
+                    ? 'What happens if this passes'
+                    : 'What this proposal does'
+                }
                 summary={acquireExpansionOutcome.summary}
                 steps={acquireExpansionOutcome.steps}
               />
@@ -914,7 +845,6 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
             ) : proposalInfo?.executionError?.errorCode === 'WAITING_FOR_VAULT_STATE' ? (
               // Passed, and runs on its own once the vault is ready (e.g. an expansion still running).
               <ProposalStatusTimeline
-                proposal={proposalInfo}
                 outcome={{
                   icon: Clock,
                   tone: 'orange',
@@ -925,7 +855,6 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
               />
             ) : proposalInfo?.executionError ? (
               <ProposalStatusTimeline
-                proposal={proposalInfo}
                 outcome={{
                   icon: XCircle,
                   tone: 'rose',
@@ -1055,24 +984,8 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
                 timing={evmDistributionTiming}
                 chainType={proposalInfo?.vault?.chainType}
               />
-            ) : proposalInfo.status === 'executed' ? (
-              <ProposalStatusTimeline
-                proposal={proposalInfo}
-                outcome={{
-                  icon: CheckCircle,
-                  tone: 'emerald',
-                  title: 'Execution',
-                  pill: 'Executed',
-                  text:
-                    proposalInfo?.proposalType === 'marketplace_action' || proposalInfo?.proposalType === 'buy_sell'
-                      ? getMarketplaceActionMessage()
-                      : getSuccessMessage(proposalInfo?.proposalType, proposalInfo?.vault),
-                  date: proposalInfo?.executionDate,
-                }}
-              />
             ) : proposalInfo?.status === 'rejected' ? (
               <ProposalStatusTimeline
-                proposal={proposalInfo}
                 outcome={{
                   icon: XCircle,
                   tone: 'rose',
@@ -1093,9 +1006,7 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
                   })(),
                 }}
               />
-            ) : (
-              <ProposalStatusTimeline proposal={proposalInfo} />
-            )}
+            ) : null}
           </div>
         </div>
 
