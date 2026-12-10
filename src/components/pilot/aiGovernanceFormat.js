@@ -44,6 +44,7 @@ export const ruleText = rule => {
 
 export const STATUS_STYLE = {
   active: 'bg-orange-500/15 text-orange-300',
+  submitted: 'bg-orange-500/15 text-orange-300',
   executed: 'bg-green-500/15 text-green-300',
   passed: 'bg-green-500/15 text-green-300',
   rejected: 'bg-steel-750 text-dark-100',
@@ -52,6 +53,7 @@ export const STATUS_STYLE = {
 };
 
 export const STATUS_HINT = {
+  submitted: 'Passed and sent; waiting to be confirmed on chain.',
   expired: 'Passed, but the condition no longer held when it was due to run, so nothing was traded.',
   failed: 'Passed, but the transaction failed.',
 };
