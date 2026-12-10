@@ -69,32 +69,49 @@ const initialProposalData = {
 export const CreateProposalModal = ({ onClose, isOpen, vault }) => {
   const isEvmVault = vault?.chainType === ChainType.ROBINHOOD;
   const isIndex = isIndexVault(vault);
+  // API minimum depends on holder count (small vaults can vote in 1 hour); fall back to the static bound.
+  const minVotingMs = vault?.minVotingDurationMs ?? MIN_TIME_FOR_VOTING;
   // While an index vault's basket buy is trading the API refuses proposals; say why instead of
   // letting Create fail.
   const { data: indexOverview } = useVaultIndex(vault?.id, isEvmVault && isIndex && isOpen);
   const setupPending = isIndex ? (indexOverview?.setupPending ?? null) : null;
+  // A running recurring expansion: it can be stopped, and no one-off acquire expansion can start
+  // (every round reads the latest acquire-expansion terms).
+  const seriesRunning = ['active', 'paused'].includes(vault?.expansionSchedule?.status);
+  const isPlainExpansion = vault?.vaultStatus === VAULT_STATUSES.EXPANSION;
   const activeExecutionOptions = useMemo(() => {
-    if (!isEvmVault) return cardanoExecutionOptions;
+    if (!isEvmVault) {
+      // Cardano: a running (plain) expansion can be closed early by vote.
+      return isPlainExpansion
+        ? [{ value: 'cancel_expansion', label: 'Cancel Expansion' }, ...cardanoExecutionOptions]
+        : cardanoExecutionOptions;
+    }
     return isIndex
       ? [
           { value: 'index_reweight', label: 'Index Re-weight' },
           // Vault Expansion is disabled for index vaults for now; they grow via Acquire Expansion only.
           // Swaps too: an index vault trades only through re-weights (the API refuses swap proposals).
-          ...evmExecutionOptions.filter(
-            option => option.value !== 'expansion' && option.value !== 'marketplace_action'
-          ),
+          ...evmExecutionOptions
+            .filter(option => option.value !== 'expansion' && option.value !== 'marketplace_action')
+            .map(option =>
+              option.value === 'acquire_expansion' && seriesRunning
+                ? { ...option, disabled: true, label: `${option.label} (recurring expansion running)` }
+                : option
+            ),
+          ...(seriesRunning ? [{ value: 'stop_recurring_expansion', label: 'Stop Recurring Expansion' }] : []),
         ]
       : evmExecutionOptions;
-  }, [isEvmVault, isIndex]);
+  }, [isEvmVault, isIndex, seriesRunning, isPlainExpansion]);
   // Filter execution options based on vault status
-  // During expansion or acquire_expansion, only Distribution is allowed (doesn't extract from vault)
+  // During expansion or acquire_expansion, only Distribution is allowed (doesn't extract from vault),
+  // plus Cancel Expansion, which only ends the running expansion early.
   const availableExecutionOptions = useMemo(() => {
     const isExpansion =
       vault.vaultStatus === VAULT_STATUSES.EXPANSION || vault.vaultStatus === VAULT_STATUSES.ACQUIRE_EXPANSION;
 
     if (isExpansion) {
       return activeExecutionOptions.map(option => {
-        if (option.value === 'distribution') {
+        if (option.value === 'distribution' || option.value === 'cancel_expansion') {
           return option;
         }
         return {
@@ -180,6 +197,8 @@ export const CreateProposalModal = ({ onClose, isOpen, vault }) => {
       acquire_expansion: fees.proposalFeeExpansion, // Use same fee as expansion
       asset_whitelist_update: fees.proposalFeeAssetWhitelistUpdate,
       index_reweight: fees.proposalFeeMarketplaceAction, // Same fee as market actions (backend mirrors this)
+      stop_recurring_expansion: fees.proposalFeeExpansion, // Same fee as expansion (backend mirrors this)
+      cancel_expansion: fees.proposalFeeExpansion, // Same fee as expansion (backend mirrors this)
       staking: fees.proposalFeeStaking,
       termination: fees.proposalFeeTermination,
       burning: fees.proposalFeeBurning,
@@ -196,9 +215,9 @@ export const CreateProposalModal = ({ onClose, isOpen, vault }) => {
     }
 
     // Validate voting duration constraints
-    if (proposalDuration && (proposalDuration < MIN_TIME_FOR_VOTING || proposalDuration > MAX_TIME_FOR_VOTING)) {
+    if (proposalDuration && (proposalDuration < minVotingMs || proposalDuration > MAX_TIME_FOR_VOTING)) {
       toast.error(
-        `Voting duration must be between ${formatDurationHuman(MIN_TIME_FOR_VOTING)} and ${formatDurationHuman(
+        `Voting duration must be between ${formatDurationHuman(minVotingMs)} and ${formatDurationHuman(
           MAX_TIME_FOR_VOTING
         )}. Please adjust the voting period.`,
         { duration: 5000 }
@@ -281,6 +300,9 @@ export const CreateProposalModal = ({ onClose, isOpen, vault }) => {
         proposalPayload.acquireExpansionNoMax = proposalData.acquireExpansionNoMax || false;
         proposalPayload.acquireExpansionPriceType = proposalData.acquireExpansionPriceType || 'market';
         proposalPayload.acquireExpansionLimitPrice = proposalData.acquireExpansionLimitPrice;
+        if (proposalData.acquireExpansionRecurring) {
+          proposalPayload.acquireExpansionRecurring = proposalData.acquireExpansionRecurring;
+        }
       } else if (selectedOption === 'index_reweight') {
         proposalPayload.indexReweight = proposalData.indexReweight;
       } else if (selectedOption === 'termination') {
@@ -694,13 +716,40 @@ export const CreateProposalModal = ({ onClose, isOpen, vault }) => {
             {selectedOption === 'index_reweight' && (
               <IndexReweight vault={vault} onDataChange={handleDataChange} error={error} />
             )}
+            {selectedOption === 'cancel_expansion' && (
+              <div className="p-4 bg-steel-700 rounded-lg space-y-1">
+                <p className="text-sm text-gray-300">
+                  If this passes, the vault&apos;s running expansion closes right after execution. New contributions
+                  stop; assets contributed so far stay in the vault and their contributors receive VT as usual.
+                </p>
+                <p className="text-xs text-gray-400">
+                  {vault?.expansionNoLimit
+                    ? 'This expansion currently has no time limit.'
+                    : 'Use this to close the expansion before its scheduled end.'}
+                  {vault?.expansionNoMax ? ' It has no asset maximum.' : ''}
+                </p>
+              </div>
+            )}
+            {selectedOption === 'stop_recurring_expansion' && (
+              <div className="p-4 bg-steel-700 rounded-lg space-y-1">
+                <p className="text-sm text-gray-300">
+                  If this passes, no new acquire-expansion rounds open for this vault. A round that is already open
+                  finishes normally and its buyers get their VT.
+                </p>
+                {vault?.expansionSchedule && (
+                  <p className="text-xs text-gray-400">
+                    Rounds so far: {vault.expansionSchedule.roundsOpened}
+                    {vault.expansionSchedule.maxRounds ? ` of ${vault.expansionSchedule.maxRounds}` : ''}.
+                  </p>
+                )}
+              </div>
+            )}
 
             <div className="mt-8">
               <h4 className="text-lg font-medium mb-1">Voting Period</h4>
               <p className="text-sm text-dark-100 mb-4">
-                Voting stays open for {formatDurationHuman(MIN_TIME_FOR_VOTING)} to{' '}
-                {formatDurationHuman(MAX_TIME_FOR_VOTING)}. Longer windows give holders across time zones a fair chance
-                to take part.
+                Voting stays open for {formatDurationHuman(minVotingMs)} to {formatDurationHuman(MAX_TIME_FOR_VOTING)}.
+                Longer windows give holders across time zones a fair chance to take part.
               </p>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center text-sm">
                 <div className="flex-1 relative">
@@ -719,7 +768,7 @@ export const CreateProposalModal = ({ onClose, isOpen, vault }) => {
                     value={proposalDuration}
                     onChange={value => setProposalDuration(value)}
                     placeholder="Set Voting Period"
-                    minMs={MIN_TIME_FOR_VOTING}
+                    minMs={minVotingMs}
                     maxMs={MAX_TIME_FOR_VOTING}
                     error={error && !proposalDuration}
                     variant={'steel'}

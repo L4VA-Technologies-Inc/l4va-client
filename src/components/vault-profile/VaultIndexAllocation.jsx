@@ -1,25 +1,22 @@
-import { useEffect, useRef, useState } from 'react';
-import { ExternalLink, Info, Layers, PieChart, RefreshCcw, Wallet } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronDown, ChevronUp, ExternalLink, Info, Layers, PieChart, RefreshCcw, Wallet } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { useCurrency } from '@/hooks/useCurrency';
 import { Spinner } from '@/components/Spinner';
 import { useVaultIndex } from '@/services/api/queries';
 import { BasketAllocationBar } from '@/components/vaults/index/IndexBasketEditor';
+import { BasketDriftChart, BasketSummary, BasketTiles, ViewSwitch } from '@/components/vault-profile/IndexBasketViews';
 import {
-  BasketDriftChart,
-  BasketSummary,
-  BasketTiles,
   DRIFT_ALERT_BPS,
   DRIFT_NOTICE_BPS,
   LARGE_BASKET_ASSETS,
   OTHERS_COLOR,
   SWITCHER_MIN_ASSETS,
   TOP_N,
-  ViewSwitch,
-  useBasketView,
-  useListControls,
-} from '@/components/vault-profile/IndexBasketViews';
+} from '@/components/vault-profile/indexBasket.constants';
+import { useBasketView } from '@/components/vault-profile/useBasketView';
+import { useListControls } from '@/components/vault-profile/useListControls';
 import {
   REBALANCE_STATUS_STYLES,
   REBALANCE_TRIGGER_LABELS,
@@ -221,6 +218,55 @@ const TargetBasket = ({ config }) => (
   </div>
 );
 
+// Header sort: first click descending, second ascending, third back to the default order.
+const NEXT_SORT_DIR = { desc: 'asc', asc: null };
+const SORT_VALUE = {
+  weight: a => BigInt(Math.round(Number(a.actualBps) || 0)),
+  value: a => {
+    try {
+      return BigInt(a.valueNative ?? 0);
+    } catch {
+      return 0n;
+    }
+  },
+};
+const sortComparator = sort => {
+  if (!sort) return null;
+  const get = SORT_VALUE[sort.key];
+  const sign = sort.dir === 'desc' ? -1 : 1;
+  return (a, b) => {
+    const x = get(a);
+    const y = get(b);
+    return x === y ? 0 : x < y ? -sign : sign;
+  };
+};
+
+const SortHeader = ({ label, sortKey, sort, setSort }) => {
+  const dir = sort?.key === sortKey ? sort.dir : null;
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        const next = dir ? NEXT_SORT_DIR[dir] : 'desc';
+        setSort(next ? { key: sortKey, dir: next } : null);
+      }}
+      title={
+        dir === 'desc' ? 'Sorted high to low' : dir === 'asc' ? 'Sorted low to high' : `Sort by ${label.toLowerCase()}`
+      }
+      className={cn(
+        'inline-flex items-center justify-end gap-1 justify-self-end transition-colors hover:text-white',
+        dir && 'text-white'
+      )}
+    >
+      {label}
+      <span className="flex flex-col leading-none" aria-hidden="true">
+        <ChevronUp className={cn('-mb-1 h-3 w-3', dir === 'asc' ? 'text-green-400' : 'opacity-40')} />
+        <ChevronDown className={cn('h-3 w-3', dir === 'desc' ? 'text-green-400' : 'opacity-40')} />
+      </span>
+    </button>
+  );
+};
+
 const ROW_GRID = 'sm:grid sm:grid-cols-[minmax(0,1fr)_7rem_5.5rem_7rem] sm:gap-x-4';
 
 // Statuses in which the vault already holds its basket (mirrors the API's HOLDING_STATUSES).
@@ -229,7 +275,25 @@ const HOLDING_STATUSES = ['locked', 'expansion', 'acquire_expansion', 'terminati
 const Bone = ({ className }) => <span className={cn('block animate-pulse rounded bg-steel-800', className)} />;
 
 // Stacks weight, drift and value on the right on phones; four columns from sm up.
-const HoldingRow = ({ asset, actualBps, targetBps, driftBps, value, note }) => (
+// Token amount held, compact (e.g. "251K L4VA"); null when the balance is unknown.
+const formatHolding = a => {
+  if (a?.balance == null || a.decimals == null) return null;
+  let amount;
+  try {
+    const raw = BigInt(a.balance);
+    const scale = 10n ** BigInt(a.decimals);
+    amount = Number(raw / scale) + Number(raw % scale) / Number(scale);
+  } catch {
+    return null;
+  }
+  const text = new Intl.NumberFormat('en-US', {
+    notation: amount >= 10000 ? 'compact' : 'standard',
+    maximumFractionDigits: amount >= 1 ? 2 : 6,
+  }).format(amount);
+  return `${text} ${a.symbol ?? ''}`.trim();
+};
+
+const HoldingRow = ({ asset, actualBps, targetBps, driftBps, value, holding, note }) => (
   <li className={cn('flex items-center gap-4 py-3', ROW_GRID)}>
     <div className="min-w-0 flex-1">
       {asset}
@@ -250,7 +314,10 @@ const HoldingRow = ({ asset, actualBps, targetBps, driftBps, value, note }) => (
         <div className="sm:text-right">
           <DriftChip driftBps={driftBps} />
         </div>
-        <p className="text-sm tabular-nums text-dark-100 sm:text-base sm:text-right sm:text-white">{value}</p>
+        <div className="sm:text-right">
+          <p className="text-sm tabular-nums text-dark-100 sm:text-base sm:text-white">{value}</p>
+          {holding && <p className="text-xs tabular-nums text-dark-100">{holding}</p>}
+        </div>
       </div>
     )}
   </li>
@@ -447,7 +514,9 @@ export const VaultIndexAllocationView = ({
   const [storedView, setView] = useBasketView();
   const [filter, setFilter] = useState('all');
   const holdings = portfolio && !portfolio.error ? portfolio.assets : [];
-  const list = useListControls(holdings, { filter, setFilter });
+  const [sort, setSort] = useState(null);
+  const sortRows = useMemo(() => sortComparator(sort), [sort]);
+  const list = useListControls(holdings, { filter, setFilter, sortRows });
 
   if (!config?.targets?.length) {
     return error ? <p className="py-6 text-center text-dark-100">The index basket could not be loaded.</p> : null;
@@ -457,6 +526,7 @@ export const VaultIndexAllocationView = ({
   // A large basket colours only its top N by weight; the rest share one "Others" colour, since a
   // 15-colour palette repeating across 50 assets would no longer tell tokens apart.
   const large = holdings.length > LARGE_BASKET_ASSETS;
+  const listRows = large ? list.rows : sortRows ? [...holdings].sort(sortRows) : holdings;
   const showSwitcher = holdings.length >= SWITCHER_MIN_ASSETS;
   const view = showSwitcher ? storedView : 'list';
   const topRank = new Map(
@@ -555,12 +625,12 @@ export const VaultIndexAllocationView = ({
               <div>
                 <div className={cn('hidden pb-2 text-xs text-dark-100', ROW_GRID)}>
                   <span>Asset</span>
-                  <span className="text-right">Weight</span>
+                  <SortHeader label="Weight" sortKey="weight" sort={sort} setSort={setSort} />
                   <span className="text-right">Drift</span>
-                  <span className="text-right">Value</span>
+                  <SortHeader label="Value" sortKey="value" sort={sort} setSort={setSort} />
                 </div>
                 <ul className="divide-y divide-steel-800 border-y border-steel-800">
-                  {(large ? list.rows : holdings).map(asset => (
+                  {listRows.map(asset => (
                     <HoldingRow
                       key={asset.assetAddress}
                       asset={<TokenCell asset={asset} color={colorFor(asset)} />}
@@ -569,6 +639,7 @@ export const VaultIndexAllocationView = ({
                       targetBps={asset.targetBps}
                       driftBps={asset.driftBps}
                       value={formatValue(asset)}
+                      holding={formatHolding(asset)}
                     />
                   ))}
                   {(!large || filter === 'all') && (

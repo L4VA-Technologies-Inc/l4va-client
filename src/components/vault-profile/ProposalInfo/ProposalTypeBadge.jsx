@@ -28,6 +28,8 @@ const DESCRIPTIONS = {
   [ProposalType.ASSET_WHITELIST_UPDATE]: 'Changes which assets the vault accepts.',
   [ProposalType.ACQUIRE_EXPANSION]: 'Raises more funds and buys assets with them.',
   [ProposalType.INDEX_REWEIGHT]: 'Changes the target weights of the index.',
+  [ProposalType.STOP_RECURRING_EXPANSION]: 'Ends the recurring acquire expansion: no more rounds open.',
+  [ProposalType.CANCEL_EXPANSION]: 'Closes the running expansion early; contributors so far still get VT.',
 };
 
 const ICONS = {
@@ -41,6 +43,8 @@ const ICONS = {
   [ProposalType.ASSET_WHITELIST_UPDATE]: ListChecks,
   [ProposalType.ACQUIRE_EXPANSION]: PieChart,
   [ProposalType.INDEX_REWEIGHT]: Scale,
+  [ProposalType.STOP_RECURRING_EXPANSION]: PieChart,
+  [ProposalType.CANCEL_EXPANSION]: TrendingUp,
 };
 
 /** `compact` renders only the icon (label in tooltip / aria-label). */

@@ -330,7 +330,8 @@ export const transformZodErrorsIntoObject = error => {
 };
 
 export const substringAddress = address => {
-  const addressLength = address?.length || 0;
+  if (!address) return '';
+  const addressLength = address.length;
   return `${address?.substring(0, 4)}...${address?.substring(addressLength - 4)}`;
 };
 

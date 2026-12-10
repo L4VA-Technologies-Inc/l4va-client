@@ -140,8 +140,25 @@ const Stats = () => {
         { label: 'TVL', value: `${currencySymbol}0`, fullValue: `${currencySymbol}0` },
       ];
 
-  const statusData = statistics?.vaultsByStage
-    ? Object.entries(statistics.vaultsByStage).map(([key, value]) => ({
+  // Fold acquire_expansion into expansion: users see a single Expansion stage.
+  const mergedStages = statistics?.vaultsByStage
+    ? Object.entries(statistics.vaultsByStage).reduce((acc, [key, value]) => {
+        const target = key === 'acquire_expansion' ? 'expansion' : key;
+        const prev = acc[target];
+        acc[target] = prev
+          ? {
+              percentage: (prev.percentage || 0) + (value.percentage || 0),
+              valueAda: (prev.valueAda || 0) + (value.valueAda || 0),
+              valueUsd: (prev.valueUsd || 0) + (value.valueUsd || 0),
+              valueEth: (prev.valueEth || 0) + (value.valueEth || 0),
+            }
+          : { ...value };
+        return acc;
+      }, {})
+    : null;
+
+  const statusData = mergedStages
+    ? Object.entries(mergedStages).map(([key, value]) => ({
         label: key.charAt(0).toUpperCase() + key.slice(1),
         percentage: value.percentage,
         valueAda: value.valueAda,
