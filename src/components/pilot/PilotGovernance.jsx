@@ -2,33 +2,35 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { useState } from 'react';
 
+import { AiDecisionLog } from './AiDecisionLog';
+import { AiMandateEditor } from './AiMandateEditor';
+import { AiPriceChart } from './AiPriceChart';
+import { AiStrategyCard } from './AiStrategyCard';
+import { STATUS_HINT, STATUS_STYLE, describeAction, money } from './aiGovernanceFormat';
+
 import { PilotApiProvider } from '@/services/api/pilot';
-
-const ACTION_LABEL = {
-  pause: 'Pause buying and redeeming',
-  unpause: 'Resume buying and redeeming',
-  set_fee: a => `Set the fee to ${(a.feeBps / 100).toFixed(2)}%`,
-};
-
-const describe = action => {
-  const l = ACTION_LABEL[action?.type];
-  return typeof l === 'function' ? l(action) : (l ?? action?.type);
-};
 
 const pct = (part, total) => (Number(total) > 0 ? ((Number(part) / Number(total)) * 100).toFixed(1) : '0.0');
 
-const STATUS_STYLE = {
-  active: 'bg-orange-500/15 text-orange-300',
-  executed: 'bg-green-500/15 text-green-300',
-  passed: 'bg-green-500/15 text-green-300',
-  rejected: 'bg-steel-750 text-dark-100',
-  failed: 'bg-red-500/15 text-red-300',
+const txUrl = hash =>
+  `https://${import.meta.env.VITE_CARDANO_NETWORK === 'mainnet' ? '' : 'preprod.'}cardanoscan.io/transaction/${hash}`;
+
+/** "USDCx 52.0% -> 35.1% of NAV" for a rebalance, from the snapshot the proposal was made on. */
+const rebalanceEffect = p => {
+  const a = p.action;
+  const s = p.inputs;
+  if (a?.type !== 'rebalance' || !s?.navUsd || !a.estimatedUsd) return null;
+  const before = (s.stableUsd / s.navUsd) * 100;
+  const stableAfter = a.side === 'buy' ? s.stableUsd - a.estimatedUsd : s.stableUsd + a.estimatedUsd;
+  const after = (stableAfter / s.navUsd) * 100;
+  return `USDCx ${before.toFixed(1)}% → ${after.toFixed(1)}% of NAV at ${money(s.assetPrice)}/oz`;
 };
 
 const Proposal = ({ p }) => {
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const open = p.status === 'active' && new Date(p.voting_ends_at).getTime() > Date.now();
+  const effect = rebalanceEffect(p);
 
   const vote = async support => {
     setBusy(true);
@@ -46,15 +48,33 @@ const Proposal = ({ p }) => {
   return (
     <div className="rounded-xl border border-steel-750 bg-steel-850 p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="font-semibold text-white">{describe(p.action)}</div>
+        <div className="font-semibold text-white">{describeAction(p.action)}</div>
         <span className={`rounded-full px-2 py-0.5 text-xs ${STATUS_STYLE[p.status] ?? ''}`}>{p.status}</span>
       </div>
+      {p.trigger?.reason && <div className="mt-2 text-xs text-orange-300">Rule triggered: {p.trigger.reason}</div>}
       <p className="mt-2 text-sm text-dark-100">{p.rationale}</p>
+      {effect && <div className="mt-2 text-xs text-white">{effect}</div>}
       <div className="mt-3 text-xs text-dark-100">
-        {p.source === 'ai' ? 'Proposed by the vault AI' : 'Proposed by the admin'} · Yes{' '}
-        {pct(p.yes_weight, p.supply_at_open)}% · No {pct(p.no_weight, p.supply_at_open)}% of supply ·{' '}
+        {p.source === 'ai' ? 'Proposed by the vault AI' : 'Proposed by the admin'}
+        {p.mandate_version ? ` under mandate v${p.mandate_version}` : ''} · Yes {pct(p.yes_weight, p.supply_at_open)}% ·
+        No {pct(p.no_weight, p.supply_at_open)}% of outside supply ·{' '}
         {open ? `voting ends ${new Date(p.voting_ends_at).toLocaleString()}` : 'voting closed'}
       </div>
+      {STATUS_HINT[p.status] && (
+        <div className="mt-2 text-xs text-dark-100">
+          {STATUS_HINT[p.status]} {p.error ? `(${p.error})` : ''}
+        </div>
+      )}
+      {p.execution_tx && (
+        <a
+          className="mt-2 inline-block text-xs text-orange-300 hover:underline"
+          href={txUrl(p.execution_tx)}
+          target="_blank"
+          rel="noreferrer"
+        >
+          View transaction
+        </a>
+      )}
       {open && (
         <div className="mt-3 flex gap-2">
           <button
@@ -79,40 +99,97 @@ const Proposal = ({ p }) => {
   );
 };
 
-/** Mandate set for the vault + AI proposals that holders vote on (executed on chain when passed). */
-export const PilotGovernance = () => {
-  const { data: strategy } = useQuery({
-    queryKey: ['catalyst-pilot', 'strategy'],
-    queryFn: async () => (await PilotApiProvider.getStrategy()).data,
+/**
+ * Pilot vault AI governance: mandate + live rules, silver chart with trades,
+ * proposals to vote on, AI decision log; admin editor with ?admin=1.
+ */
+export const PilotGovernance = ({ vault }) => {
+  const queryClient = useQueryClient();
+  const isAdmin = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('admin') === '1';
+
+  const { data: mandate } = useQuery({
+    queryKey: ['catalyst-pilot', 'mandate'],
+    queryFn: async () => (await PilotApiProvider.getMandate()).data || null,
+  });
+  const { data: versions = [] } = useQuery({
+    queryKey: ['catalyst-pilot', 'mandate-versions'],
+    queryFn: async () => (await PilotApiProvider.getMandateVersions()).data,
   });
   const { data: proposals = [] } = useQuery({
     queryKey: ['catalyst-pilot', 'proposals'],
     queryFn: async () => (await PilotApiProvider.getProposals()).data,
     refetchInterval: 30000,
   });
+  const { data: decisions = [] } = useQuery({
+    queryKey: ['catalyst-pilot', 'decisions'],
+    queryFn: async () => (await PilotApiProvider.getDecisions(30)).data,
+    refetchInterval: 60000,
+  });
+  const { data: history = [] } = useQuery({
+    queryKey: ['catalyst-pilot', 'price-history'],
+    queryFn: async () => (await PilotApiProvider.getPriceHistory(24 * 30)).data,
+    refetchInterval: 300000,
+  });
+
+  const live =
+    vault && vault.navUsd > 0
+      ? {
+          stablePct: (Number(vault.usdcxHeld) / 1e6 / vault.navUsd) * 100,
+          price: vault.xagUsd,
+          history,
+        }
+      : null;
+  const trades = proposals
+    .filter(p => p.status === 'executed' && p.action?.type === 'rebalance')
+    .map(p => ({ t: new Date(p.executed_at ?? p.created_at).getTime(), side: p.action.side }));
+
+  const refresh = () =>
+    Promise.all(
+      ['mandate', 'mandate-versions', 'proposals', 'decisions'].map(k =>
+        queryClient.invalidateQueries({ queryKey: ['catalyst-pilot', k] })
+      )
+    );
 
   return (
     <section className="mt-12">
       <h2 className="text-xl font-semibold text-white">AI strategy and governance</h2>
-      {strategy ? (
-        <div className="mt-3 rounded-xl border border-steel-750 bg-steel-850 p-5 text-sm text-dark-100">
-          <div className="text-white">{strategy.objectives}</div>
-          <div className="mt-2">
-            The AI may propose: {strategy.permitted_actions.join(', ')} · fee between{' '}
-            {(strategy.limits.minFeeBps / 100).toFixed(2)}% and {(strategy.limits.maxFeeBps / 100).toFixed(2)}% ·
-            holders vote for {strategy.voting_hours} h, quorum {Number(strategy.quorum_pct)}% of supply.
-          </div>
-        </div>
-      ) : (
-        <p className="mt-3 text-sm text-dark-100">No strategy set yet.</p>
-      )}
-      <div className="mt-4 flex flex-col gap-3">
+      <p className="mt-1 text-sm text-dark-100">
+        The AI watches the silver price from Pyth and proposes actions within the mandate. Vault token holders vote; a
+        passed trade runs on chain, and the contract checks its price against Pyth.
+      </p>
+      <AiStrategyCard mandate={mandate} versions={versions} live={live} />
+
+      <div className="mt-4">
+        <AiPriceChart history={history} trades={trades} title="Silver (XAG/USD, Pyth), last 30 days" />
+      </div>
+
+      <h3 className="mt-6 text-lg font-semibold text-white">Proposals</h3>
+      <div className="mt-3 flex flex-col gap-3">
         {proposals.length === 0 ? (
           <p className="text-sm text-dark-100">No proposals yet.</p>
         ) : (
           proposals.map(p => <Proposal key={p.id} p={p} />)
         )}
       </div>
+
+      <AiDecisionLog decisions={decisions} />
+
+      {isAdmin && (
+        <AiMandateEditor
+          key={mandate?.version ?? 0}
+          mandate={mandate}
+          onSave={async (draft, token) => {
+            const res = await PilotApiProvider.saveMandate(draft, token);
+            await refresh();
+            return res;
+          }}
+          onRunAi={async token => {
+            const res = await PilotApiProvider.runAi(token);
+            await refresh();
+            return res;
+          }}
+        />
+      )}
     </section>
   );
 };

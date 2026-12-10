@@ -22,8 +22,33 @@ export class PilotApiProvider {
     return axiosInstance.post(`${BASE}/vault/redeem`, { address, amount });
   }
 
-  static getStrategy() {
-    return axiosInstance.get(`${BASE}/strategy`);
+  /** Mandate in force (objectives, rules, limits, permitted actions) or null. */
+  static getMandate() {
+    return axiosInstance.get(`${BASE}/mandate`);
+  }
+
+  static getMandateVersions() {
+    return axiosInstance.get(`${BASE}/mandate/versions`);
+  }
+
+  /** Admin only: `token` is the admin service token, kept in memory by the caller. */
+  static saveMandate(body, token) {
+    return axiosInstance.put(`${BASE}/mandate`, body, { headers: { Authorization: `Bearer ${token}` } });
+  }
+
+  /** Admin only: run the AI against the mandate now. */
+  static runAi(token) {
+    return axiosInstance.post(`${BASE}/proposals/ai`, {}, { headers: { Authorization: `Bearer ${token}` } });
+  }
+
+  /** AI decision log: what it saw, answered and why. */
+  static getDecisions(limit = 20) {
+    return axiosInstance.get(`${BASE}/decisions`, { params: { limit } });
+  }
+
+  /** Stored XAG/USD samples: [{ t, price, session }]. */
+  static getPriceHistory(hours = 168) {
+    return axiosInstance.get(`${BASE}/prices/history`, { params: { hours } });
   }
 
   static getProposals() {

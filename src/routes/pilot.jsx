@@ -214,7 +214,7 @@ function PilotVaultPage() {
             </div>
           )}
 
-          <PilotGovernance />
+          <PilotGovernance vault={vault} />
 
           <p className="mt-10 text-xs text-dark-100">
             Fee {Number(vault.state.feeBps) / 100}% on each buy and redeem. Prices update every few seconds; the final
