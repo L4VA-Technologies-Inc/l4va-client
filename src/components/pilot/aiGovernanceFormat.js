@@ -1,0 +1,103 @@
+/** Shared text helpers for AI governance (pilot now, other vaults later). */
+
+export const money = n =>
+  Number(n).toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
+
+export const describeAction = (action, assetLabel = 'silver') => {
+  switch (action?.type) {
+    case 'pause':
+      return `Pause buying, redeeming and trading for ${action.hours ?? 72} h`;
+    case 'unpause':
+      return 'Resume buying and redeeming';
+    case 'set_fee':
+      return `Set the fee to ${(action.feeBps / 100).toFixed(2)}%`;
+    case 'rebalance': {
+      const units = Number(action.units);
+      const what = `${units} ${assetLabel} unit${units === 1 ? '' : 's'}`;
+      const est = action.estimatedUsd ? ` (~${money(action.estimatedUsd)})` : '';
+      return action.side === 'buy' ? `Buy ${what}${est} with USDCx` : `Sell ${what}${est} for USDCx`;
+    }
+    default:
+      return action?.type ?? 'Unknown action';
+  }
+};
+
+export const ruleText = rule => {
+  switch (rule.type) {
+    case 'band':
+      return `Keep USDCx between ${rule.minStablePct}% and ${rule.maxStablePct}% of NAV (back to ${rule.targetStablePct}%)`;
+    case 'move': {
+      const dir = rule.changePct < 0 ? 'falls' : 'rises';
+      const days = rule.windowHours % 24 === 0 ? `${rule.windowHours / 24} d` : `${rule.windowHours} h`;
+      return `${rule.side === 'buy' ? 'Buy' : 'Sell'} ${rule.tradePct}% of NAV when the price ${dir} ${Math.abs(rule.changePct)}% in ${days}`;
+    }
+    case 'level': {
+      const parts = [];
+      if (rule.below) parts.push(`falls to ${money(rule.below)}`);
+      if (rule.above) parts.push(`rises to ${money(rule.above)}`);
+      return `${rule.side === 'buy' ? 'Buy' : 'Sell'} ${rule.tradePct}% of NAV when the price ${parts.join(' or ')}`;
+    }
+    default:
+      return rule.type;
+  }
+};
+
+export const STATUS_STYLE = {
+  active: 'bg-orange-500/15 text-orange-300',
+  submitted: 'bg-orange-500/15 text-orange-300',
+  executed: 'bg-green-500/15 text-green-300',
+  passed: 'bg-green-500/15 text-green-300',
+  rejected: 'bg-steel-750 text-dark-100',
+  expired: 'bg-steel-750 text-dark-100',
+  failed: 'bg-red-500/15 text-red-300',
+};
+
+export const STATUS_HINT = {
+  submitted: 'Passed and sent; waiting to be confirmed on chain.',
+  expired: 'Passed, but the condition no longer held when it was due to run, so nothing was traded.',
+  failed: 'Passed, but the transaction failed.',
+};
+
+export const OUTCOME_LABEL = {
+  proposed: 'Proposal opened',
+  none: 'No action',
+  rejected: 'Answer rejected by the limits',
+  blocked: 'Blocked',
+  error: 'Error',
+};
+
+/** % change of the price over `hours`, from stored samples (null without history). */
+export const changeOver = (history, hours, now = Date.now()) => {
+  if (!history?.length) return null;
+  const from = now - hours * 3600000;
+  let start = null;
+  for (const p of history) {
+    if (p.t <= from) start = p;
+    else break;
+  }
+  if (!start || from - start.t > 2 * 3600000) return null;
+  const last = history[history.length - 1].price;
+  return ((last - start.price) / start.price) * 100;
+};
+
+/** Live value of a rule against the vault, e.g. "now 34.1%". */
+export const ruleStatus = (rule, { stablePct, price, history }) => {
+  switch (rule.type) {
+    case 'band': {
+      const hit = stablePct > rule.maxStablePct || stablePct < rule.minStablePct;
+      return { text: `now ${stablePct.toFixed(1)}%`, hit };
+    }
+    case 'move': {
+      const c = changeOver(history, rule.windowHours);
+      if (c === null) return { text: 'collecting price history', hit: false };
+      const hit = rule.changePct < 0 ? c <= rule.changePct : c >= rule.changePct;
+      return { text: `now ${c >= 0 ? '+' : ''}${c.toFixed(2)}%`, hit };
+    }
+    case 'level': {
+      const hit = (rule.below && price <= rule.below) || (rule.above && price >= rule.above);
+      return { text: `now ${money(price)}`, hit: !!hit };
+    }
+    default:
+      return { text: '', hit: false };
+  }
+};

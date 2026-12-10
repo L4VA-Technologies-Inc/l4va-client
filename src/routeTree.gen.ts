@@ -16,6 +16,7 @@ import { Route as SwapRouteImport } from './routes/swap'
 import { Route as SupportedTokensRouteImport } from './routes/supported-tokens'
 import { Route as RewardsRouteImport } from './routes/rewards'
 import { Route as PrivacyPolicyRouteImport } from './routes/privacy-policy'
+import { Route as PilotRouteImport } from './routes/pilot'
 import { Route as HowItWorksRouteImport } from './routes/how-it-works'
 import { Route as CreateAiRouteImport } from './routes/create-ai'
 import { Route as CreateRouteImport } from './routes/create'
@@ -71,6 +72,11 @@ const RewardsRoute = RewardsRouteImport.update({
 const PrivacyPolicyRoute = PrivacyPolicyRouteImport.update({
   id: '/privacy-policy',
   path: '/privacy-policy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PilotRoute = PilotRouteImport.update({
+  id: '/pilot',
+  path: '/pilot',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HowItWorksRoute = HowItWorksRouteImport.update({
@@ -186,6 +192,7 @@ export interface FileRoutesByFullPath {
   '/create': typeof CreateRoute
   '/create-ai': typeof CreateAiRoute
   '/how-it-works': typeof HowItWorksRoute
+  '/pilot': typeof PilotRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/rewards': typeof RewardsRouteWithChildren
   '/supported-tokens': typeof SupportedTokensRoute
@@ -216,6 +223,7 @@ export interface FileRoutesByTo {
   '/create': typeof CreateRoute
   '/create-ai': typeof CreateAiRoute
   '/how-it-works': typeof HowItWorksRoute
+  '/pilot': typeof PilotRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/supported-tokens': typeof SupportedTokensRoute
   '/swap': typeof SwapRoute
@@ -244,6 +252,7 @@ export interface FileRoutesById {
   '/create': typeof CreateRoute
   '/create-ai': typeof CreateAiRoute
   '/how-it-works': typeof HowItWorksRoute
+  '/pilot': typeof PilotRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/rewards': typeof RewardsRouteWithChildren
   '/supported-tokens': typeof SupportedTokensRoute
@@ -276,6 +285,7 @@ export interface FileRouteTypes {
     | '/create'
     | '/create-ai'
     | '/how-it-works'
+    | '/pilot'
     | '/privacy-policy'
     | '/rewards'
     | '/supported-tokens'
@@ -306,6 +316,7 @@ export interface FileRouteTypes {
     | '/create'
     | '/create-ai'
     | '/how-it-works'
+    | '/pilot'
     | '/privacy-policy'
     | '/supported-tokens'
     | '/swap'
@@ -333,6 +344,7 @@ export interface FileRouteTypes {
     | '/create'
     | '/create-ai'
     | '/how-it-works'
+    | '/pilot'
     | '/privacy-policy'
     | '/rewards'
     | '/supported-tokens'
@@ -364,6 +376,7 @@ export interface RootRouteChildren {
   CreateRoute: typeof CreateRoute
   CreateAiRoute: typeof CreateAiRoute
   HowItWorksRoute: typeof HowItWorksRoute
+  PilotRoute: typeof PilotRoute
   PrivacyPolicyRoute: typeof PrivacyPolicyRoute
   RewardsRoute: typeof RewardsRouteWithChildren
   SupportedTokensRoute: typeof SupportedTokensRoute
@@ -428,6 +441,13 @@ declare module '@tanstack/react-router' {
       path: '/privacy-policy'
       fullPath: '/privacy-policy'
       preLoaderRoute: typeof PrivacyPolicyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pilot': {
+      id: '/pilot'
+      path: '/pilot'
+      fullPath: '/pilot'
+      preLoaderRoute: typeof PilotRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/how-it-works': {
@@ -643,6 +663,7 @@ const rootRouteChildren: RootRouteChildren = {
   CreateRoute: CreateRoute,
   CreateAiRoute: CreateAiRoute,
   HowItWorksRoute: HowItWorksRoute,
+  PilotRoute: PilotRoute,
   PrivacyPolicyRoute: PrivacyPolicyRoute,
   RewardsRoute: RewardsRouteWithChildren,
   SupportedTokensRoute: SupportedTokensRoute,
