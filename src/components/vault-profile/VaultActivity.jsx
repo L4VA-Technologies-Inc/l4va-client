@@ -230,6 +230,7 @@ const EXPANSION_CLOSE_REASONS = {
   duration_expired: 'Window duration ended',
   asset_max_reached: 'Asset cap reached',
   max_ada_reached: 'Raise cap reached',
+  cancelled_by_proposal: 'Closed early by governance vote',
 };
 
 const getExpansionTitle = activity => {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Navigate, useNavigate } from '@tanstack/react-router';
 import { AnimatePresence, motion, MotionConfig, useDragControls } from 'framer-motion';
 import { ArrowLeft, X } from 'lucide-react';
@@ -10,7 +10,13 @@ import { AiVaultChat } from '@/components/vaults/ai/AiVaultChat';
 import { AiVaultPreview } from '@/components/vaults/ai/AiVaultPreview';
 import { AI_VAULT_STORAGE_META_KEY } from '@/components/vaults/ai/aiVault.utils';
 import { useAiVaultBuilder } from '@/components/vaults/ai/useAiVaultBuilder';
-import { VAULT_ARCHETYPES } from '@/components/vaults/index/indexVault.utils';
+import {
+  BPS,
+  INDEX_DEFAULT_RESERVE_BPS,
+  VAULT_ARCHETYPES,
+  emptyIndexBasket,
+  evenWeights,
+} from '@/components/vaults/index/indexVault.utils';
 import { CREATE_VAULT_STEPS, vaultSchema } from '@/components/vaults/constants/vaults.constants';
 import PrimaryButton from '@/components/shared/PrimaryButton';
 import { LaunchVaultConfirmModal } from '@/components/modals/LaunchVaultConfirmModal';
@@ -20,8 +26,68 @@ import { useAuth } from '@/lib/auth/auth';
 import { useModalControls } from '@/lib/modals/modal.context';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useNetwork } from '@/hooks/useNetwork';
+import { useAssetSource } from '@/hooks/useAssetSource';
 import { VaultsApiProvider } from '@/services/api/vaults';
 import { formatVaultData } from '@/components/vaults/utils/vaults.utils';
+import { tickerLookalikeWarning } from '@/utils/tickerImpersonation';
+
+const EVM_ADDRESS_RE = /0x[0-9a-fA-F]{40}(?![0-9a-fA-F])/g;
+
+// A positive percentage: "15%", "12.5 %". A sign or digit right before it ("-38%") rules it out,
+// so a drawdown column next to the weight is never read as the weight.
+const WEIGHT_RE = /(?:^|[^\d.+\-−])(\d{1,3}(?:\.\d+)?)\s*%/;
+
+/**
+ * Basket rows from a chat message: distinct EVM addresses in the order written, each with the
+ * weight (%) written for it, or null. The message is read one way throughout: if a percentage
+ * comes before the first address, every weight is the first positive percentage between the
+ * previous address and this one (table rows: "NVDA 15% -38% 0x…"); otherwise it is the first one
+ * after the address on its own line ("0x… 15%").
+ */
+const extractBasketRows = text => {
+  const matches = [...text.matchAll(EVM_ADDRESS_RE)];
+  if (!matches.length) return [];
+  const weightsFirst = WEIGHT_RE.test(text.slice(0, matches[0].index));
+  const rows = [];
+  const seen = new Set();
+  matches.forEach((match, i) => {
+    const address = match[0].toLowerCase();
+    if (seen.has(address)) return;
+    seen.add(address);
+    const prevEnd = i > 0 ? matches[i - 1].index + matches[i - 1][0].length : 0;
+    const before = text.slice(prevEnd, match.index);
+    const end = match.index + match[0].length;
+    const nextStart = i + 1 < matches.length ? matches[i + 1].index : text.length;
+    const after = text.slice(end, nextStart).split('\n')[0];
+    const found = (weightsFirst ? before : after).match(WEIGHT_RE);
+    const weight = found ? Number(found[1]) : null;
+    rows.push({ address, weight: weight > 0 && weight <= 100 ? weight : null });
+  });
+  return rows;
+};
+
+/**
+ * Weights in bps summing to exactly 10000. Uses the weights the user wrote when every row has one
+ * (scaled to 100% if they do not add up, rounding remainder to the largest shares); otherwise
+ * splits evenly.
+ */
+const basketWeights = rows => {
+  if (!rows.length || rows.some(r => r.weight === null)) return evenWeights(rows.length);
+  const sum = rows.reduce((acc, r) => acc + r.weight, 0);
+  const exact = rows.map(r => (r.weight / sum) * BPS);
+  const bps = exact.map(Math.floor);
+  let remainder = BPS - bps.reduce((a, b) => a + b, 0);
+  exact
+    .map((v, i) => ({ i, frac: v - Math.floor(v) }))
+    .sort((a, b) => b.frac - a.frac)
+    .forEach(({ i }) => {
+      if (remainder > 0) {
+        bps[i] += 1;
+        remainder -= 1;
+      }
+    });
+  return bps;
+};
 
 const CreateAiComponent = () => {
   const { isAuthenticated, isLoading } = useAuth();
@@ -122,8 +188,70 @@ const CreateAiComponent = () => {
     builder.sendMessage(option.value);
   };
 
+  // Token addresses pasted in the chat ARE the basket: the assistant never sets addresses itself, so
+  // build the basket here (the weights written next to each address, or equal weights; 10% cash reserve), send it with the turn, and open the
+  // basket modal so the user sees exactly what was added and can adjust the weights.
+  const assetSource = useAssetSource();
+  const handleSend = async text => {
+    const rows = isRobinHood && isIndexDraft ? extractBasketRows(text) : [];
+    if (!rows.length) return builder.sendMessage(text);
+    const addresses = rows.map(r => r.address);
+
+    let tokens;
+    try {
+      tokens = await assetSource.lookupPolicies(addresses);
+    } catch (err) {
+      console.error('Token lookup failed:', err);
+      tokens = [];
+    }
+    const weights = basketWeights(rows);
+    const basket = {
+      ...emptyIndexBasket(),
+      ...builder.vault.indexBasket,
+      reserveBps: INDEX_DEFAULT_RESERVE_BPS,
+      targets: addresses.map((address, i) => {
+        const token = tokens[i] || {};
+        return {
+          assetAddress: address,
+          symbol: token.name || token.assetName || '',
+          name: token.collectionName || token.name || '',
+          image: token.imageUrl || token.image || null,
+          weightBps: weights[i],
+        };
+      }),
+    };
+    await builder.sendMessage(text, { indexBasket: basket });
+    // Opened once the turn is merged (effect below): the modal writes through the builder of the
+    // render it opened in, so opening it mid-turn would lose either the reply or the user's edits.
+    setShowBasketAfterTurn(true);
+  };
+
+  const [showBasketAfterTurn, setShowBasketAfterTurn] = useState(false);
+  useEffect(() => {
+    if (!showBasketAfterTurn || builder.isSending) return;
+    setShowBasketAfterTurn(false);
+    openModal('AiIndexBasketModal', {
+      basket: builder.vault.indexBasket,
+      setBasket: next => builder.updateVaultField('indexBasket', next),
+    });
+  }, [showBasketAfterTurn, builder, openModal]);
+
   // The assistant requests a launch through a backend-validated action; the user still confirms it.
   const launchRequest = builder.pendingAction?.name === 'launch_vault' ? builder.pendingAction : null;
+
+  const { data: supportedTokens } = useQuery({
+    queryKey: ['index-supported-tokens'],
+    queryFn: () => VaultsApiProvider.getIndexSupportedTokens(),
+    staleTime: 10 * 60 * 1000,
+    retry: 1,
+    enabled: !!launchRequest,
+  });
+  const tickerWarning = isRobinHood
+    ? tickerLookalikeWarning(
+        builder.vault?.vaultTokenTicker,
+        (supportedTokens?.tokens ?? []).map(t => t.symbol)
+      )
+    : null;
 
   const handleLaunch = async () => {
     if (isLaunching) return;
@@ -265,7 +393,7 @@ const CreateAiComponent = () => {
               messages={chatMessages}
               onGenerateImage={builder.generateImage}
               onOptionSelect={handleOptionSelect}
-              onSend={builder.sendMessage}
+              onSend={handleSend}
               onStartImageGeneration={builder.startImageGeneration}
               onTogglePreview={togglePreview}
               onUploadImage={builder.uploadImage}
@@ -349,6 +477,7 @@ const CreateAiComponent = () => {
             isLaunching={isLaunching}
             isOpen
             vaultName={builder.vault?.name}
+            warning={tickerWarning}
             onClose={builder.clearAction}
             onConfirm={handleLaunch}
           />

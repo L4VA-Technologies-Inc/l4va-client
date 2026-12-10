@@ -213,17 +213,21 @@ export const useAiVaultBuilder = () => {
   );
 
   const sendMessage = useCallback(
-    async (text, { keepFields = [] } = {}) => {
+    async (text, { keepFields = [], indexBasket = null } = {}) => {
       const trimmed = text.trim();
+      // A basket the user gave in the message itself (pasted token addresses) is theirs: it goes into
+      // the draft before the turn and is pinned like a field they set by hand.
+      const startVault = indexBasket ? withChainArchetype(enforceVaultCoherence({ ...vault, indexBasket })) : vault;
+      const turnLocked = indexBasket ? [...new Set([...lockedFields, 'indexBasket'])] : lockedFields;
       // Fields the user set by hand, plus any the caller asked to keep: the assistant cannot change them.
-      const pinned = [...new Set([...lockedFields, ...keepFields])];
+      const pinned = [...new Set([...turnLocked, ...keepFields])];
       const lockDraft = next => {
         if (!pinned.length) return next;
         const rest = { ...next };
         pinned.forEach(key => delete rest[key]);
         return rest;
       };
-      const pin = next => pinLockedFields(next, vault, pinned);
+      const pin = next => pinLockedFields(next, startVault, pinned);
       if (!trimmed || isSending) return;
 
       const epoch = draftEpochRef.current;
@@ -239,7 +243,7 @@ export const useAiVaultBuilder = () => {
 
         let response;
         try {
-          response = await streamTurn(history, vault, delta => {
+          response = await streamTurn(history, startVault, delta => {
             revealer.push(delta);
           });
         } catch (err) {
@@ -258,7 +262,7 @@ export const useAiVaultBuilder = () => {
         }
 
         // A reset request replaces the draft from scratch instead of merging onto the old one.
-        let base = response.resetDraft ? getInitialVaultState() : vault;
+        let base = response.resetDraft ? getInitialVaultState() : startVault;
         let draft = lockDraft(response.vaultDraft ?? {});
         let resolvedAssets = [...(response.resolvedAssets ?? [])];
         let candidate = pin(
@@ -277,7 +281,7 @@ export const useAiVaultBuilder = () => {
         const firstOptions = response.options ?? [];
         const firstBasket = response.indexBasket;
         for (let attempt = 0; attempt < MAX_CORRECTION_ATTEMPTS && errors.length; attempt += 1) {
-          const correction = await requestTurn(history, vault, errors);
+          const correction = await requestTurn(history, startVault, errors);
           response = {
             ...correction,
             message: firstMessage,
@@ -331,7 +335,7 @@ export const useAiVaultBuilder = () => {
         // Only values the assistant actually changed count as its suggestions. Re-sending a value that
         // was already there (a default, or one the user typed) leaves that field's ownership as it was.
         // Locked fields were pinned to the user's value, so a reset never shows them as AI-changed.
-        const before = response.resetDraft ? pin(getInitialVaultState()) : vault;
+        const before = response.resetDraft ? pin(getInitialVaultState()) : startVault;
         const sameValue = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
         const aiChangedKeys = Object.keys(draft).filter(key => !sameValue(candidate[key], before[key]));
         const nextAiFields = response.resetDraft
@@ -349,8 +353,11 @@ export const useAiVaultBuilder = () => {
         setPendingAction(response.action ?? null);
         setStatus(nextStatus);
         setMissingFields(nextMissingFields);
-        setAiFields(nextAiFields);
-        persist(nextMessages, candidate, nextStatus, nextMissingFields, nextAiFields, lockedFields, epoch);
+        // A basket the user pasted is theirs, not the assistant's suggestion.
+        const finalAiFields = indexBasket ? nextAiFields.filter(key => key !== 'indexBasket') : nextAiFields;
+        setAiFields(finalAiFields);
+        if (indexBasket) setLockedFields(turnLocked);
+        persist(nextMessages, candidate, nextStatus, nextMissingFields, finalAiFields, turnLocked, epoch);
       } catch (err) {
         // Drop the empty/partial assistant bubble on failure so the user can retry cleanly.
         setMessages(history);

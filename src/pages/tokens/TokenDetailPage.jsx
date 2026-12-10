@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Copy, ExternalLink } from 'lucide-react';
+import { AlertTriangle, Copy, ExternalLink } from 'lucide-react';
 import clsx from 'clsx';
 import { Link, useNavigate } from '@tanstack/react-router';
 
@@ -31,6 +31,7 @@ const SOURCE_LABEL = {
 const OVERVIEW_LABEL = {
   mcap: 'Mcap',
   fdv: 'FDV',
+  fdv_tvl: 'FDV/NAV',
   liquidity: 'Liquidity',
   holders: 'Holders',
   volume: '24h Vol',
@@ -46,6 +47,12 @@ const AMOUNT_KEYS = {
   liquidity: { usd: 'liquidity_usd', eth: 'liquidity_eth', ada: 'liquidity_ada' },
   high: { usd: 'high_24h', eth: 'high_24h_eth', ada: 'high_24h_ada' },
   low: { usd: 'low_24h', eth: 'low_24h_eth', ada: 'low_24h_ada' },
+};
+
+const formatFdvTvl = value => {
+  const n = Number(value);
+  if (value == null || value === '' || Number.isNaN(n) || n <= 0) return '—';
+  return n < 0.01 ? '< 0.01' : n.toFixed(2);
 };
 
 const formatChange = value => {
@@ -107,8 +114,28 @@ export const TokenDetailPage = ({ tokenId }) => {
         : null;
   const copyValue = token?.copy_value || tokenId;
   const copyLabel = copyValue.length > 12 ? `${copyValue.slice(0, 6)}…${copyValue.slice(-4)}` : copyValue;
-  const ohlcvData = Array.isArray(chartQuery.data?.ohlcv) ? chartQuery.data.ohlcv : [];
-  const positive = (token?.change_24h ?? 0) >= 0;
+  const ohlcvData = useMemo(
+    () => (Array.isArray(chartQuery.data?.ohlcv) ? chartQuery.data.ohlcv : []),
+    [chartQuery.data]
+  );
+  // Delta over the selected chart window (Uniswap-style). DexScreener's h24 change is 0 for pools
+  // without trades even though the USD price drifts with the quote asset, so prefer the chart data.
+  const chartDelta = useMemo(() => {
+    const pts = ohlcvData
+      .map(p => ({ time: Number(p.time), open: Number(p.open), close: Number(p.close) }))
+      .filter(p => Number.isFinite(p.time) && Number.isFinite(p.open) && Number.isFinite(p.close))
+      .sort((a, b) => a.time - b.time);
+    if (pts.length < 2) return null;
+    const first = pts[0].open || pts[0].close;
+    const last = pts[pts.length - 1].close;
+    if (!first) return null;
+    return { abs: last - first, pct: ((last - first) / first) * 100 };
+  }, [ohlcvData]);
+  const changePct = chartDelta ? chartDelta.pct : token?.change_24h;
+  const positive = (changePct ?? 0) >= 0;
+  // Thin pools give a noisy, easily-moved price; flag it like Uniswap does.
+  const lowConfidence =
+    token?.chart_kind !== 'nav' && token?.liquidity_usd != null && Number(token.liquidity_usd) < 10000;
 
   const fmt = (field, opts) =>
     formatTokenMoney(pickTokenAmount(token, pickByCurrency, AMOUNT_KEYS[field]), currency, currencySymbol, opts);
@@ -175,6 +202,9 @@ export const TokenDetailPage = ({ tokenId }) => {
 
   const chartLoading = chartQuery.isLoading || (chartQuery.isFetching && !ohlcvData.length);
   const stats = (token.overview_fields || []).map(field => {
+    if (field === 'fdv_tvl') {
+      return { label: OVERVIEW_LABEL.fdv_tvl, value: formatFdvTvl(token.fdv_tvl) };
+    }
     if (field === 'holders') {
       return {
         label: OVERVIEW_LABEL.holders,
@@ -333,9 +363,37 @@ export const TokenDetailPage = ({ tokenId }) => {
                 <span className="text-3xl md:text-4xl font-medium text-white tabular-nums">
                   {fmt('price', { price: true })}
                 </span>
-                <span className={clsx('text-sm font-medium', positive ? 'text-emerald-400' : 'text-rose-400')}>
-                  {formatChange(token.change_24h)}
+                <span
+                  className={clsx(
+                    'inline-flex items-center gap-1 text-sm font-medium tabular-nums',
+                    positive ? 'text-emerald-400' : 'text-rose-400'
+                  )}
+                >
+                  {changePct != null && Number(changePct) !== 0 && (
+                    <span className="text-[10px]">{positive ? '▲' : '▼'}</span>
+                  )}
+                  {chartDelta && chartDelta.abs !== 0 && (
+                    <span>{formatUsdPriceAsCurrency(Math.abs(chartDelta.abs))}</span>
+                  )}
+                  <span>
+                    {chartDelta && chartDelta.abs !== 0 ? '(' : ''}
+                    {chartDelta && Math.abs(chartDelta.pct) < 0.005 && chartDelta.pct !== 0
+                      ? '<0.01%'
+                      : chartDelta && chartDelta.abs !== 0
+                        ? `${Math.abs(changePct).toFixed(2)}%`
+                        : formatChange(changePct)}
+                    {chartDelta && chartDelta.abs !== 0 ? ')' : ''}
+                  </span>
                 </span>
+                {lowConfidence && (
+                  <span
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-steel-750 text-[11px] text-dark-100"
+                    title="Low liquidity — price may be unreliable"
+                  >
+                    <AlertTriangle className="w-3 h-3" />
+                    Low confidence
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -360,6 +418,7 @@ export const TokenDetailPage = ({ tokenId }) => {
           </div>
 
           <VaultChart
+            fill
             ohlcvData={ohlcvData}
             isLoading={chartLoading}
             isNotFound={!chartLoading && !ohlcvData.length}
