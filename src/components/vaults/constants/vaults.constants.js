@@ -270,7 +270,15 @@ export const vaultSchema = yup.object({
     .required('Vault name is required'),
   type: yup.string().required('Type is required'),
   preset: yup.string().required('Preset is required'),
-  privacy: yup.string().required('Privacy setting is required'),
+  privacy: yup
+    .string()
+    .required('Privacy setting is required')
+    .test('acquire-only-privacy', 'Acquire-only and index vaults can be public or private only', function (value) {
+      const { isAcquireOnly, preset, vaultArchetype } = this.parent;
+      const acquireOnly =
+        !!isAcquireOnly || preset === 'acquire_only' || vaultArchetype === VAULT_ARCHETYPES.INDEX_WEIGHTED;
+      return !(acquireOnly && value === 'semi-private');
+    }),
   vaultTokenTicker: yup
     .string()
     .matches(/^[A-Za-z0-9]{1,9}$/, 'Ticker must be 1-9 letters or numbers')
@@ -326,8 +334,10 @@ export const vaultSchema = yup.object({
             }
           ),
       otherwise: schema =>
-        schema.when(['privacy', 'valueMethod'], {
-          is: (privacy, valueMethod) => privacy === 'private' && valueMethod === 'lbe',
+        schema.when(['privacy', 'valueMethod', 'vaultArchetype'], {
+          // Index vaults are acquire-only: nobody contributes, so no contributor whitelist.
+          is: (privacy, valueMethod, vaultArchetype) =>
+            privacy === 'private' && valueMethod === 'lbe' && vaultArchetype !== VAULT_ARCHETYPES.INDEX_WEIGHTED,
           then: schema =>
             schema
               .min(1, 'Contributor whitelist must have at least 1 item')
@@ -848,7 +858,9 @@ Semi-private Vault HH: Semi-private vaults can be configured to allow public or 
 `;
 
 // EVM chains only support public vaults for now, so the hint must not describe options the user can't pick.
-export const PUBLIC_ONLY_PRIVACY_HINT = `Public Vault HH: Public vaults allow anyone to contribute assets and acquire Vault Tokens.`;
+export const ACQUIRE_ONLY_PRIVACY_HINT = `Public Vault HH: Anyone can acquire Vault Tokens.\n
+Private Vault HH: Only wallets on the acquirer whitelist can acquire Vault Tokens.
+`;
 
 export const VALUE_METHOD_HINT = `Market / Floor Price: Vault value for reserve % purposes set equal to aggregated price of all assets in the vault at end of the Contribution Window.\n
 Fixed: Vault value for reserve % purposes set as fixed amount.
