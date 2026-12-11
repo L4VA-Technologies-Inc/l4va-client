@@ -82,6 +82,8 @@ const VaultChart = ({ ohlcvData, isLoading, isNotFound, emptyMessage, fill = fal
       autoSize: true,
       layout: { background: { color: 'transparent' }, textColor: '#94a3b8' },
       grid: { vertLines: { color: '#1e293b' }, horzLines: { color: '#1e293b' } },
+      // Pin locale: by default the axis follows the browser language (e.g. "жовт.", "лист.").
+      localization: { locale: 'en-US' },
       timeScale: { timeVisible: true, secondsVisible: false },
       rightPriceScale: { borderColor: '#1e293b', textColor: '#94a3b8' },
     });
