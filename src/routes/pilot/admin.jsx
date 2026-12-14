@@ -188,6 +188,34 @@ function VaultTable({ token, vaults, onChange }) {
   );
 }
 
+function HealthPanel({ health }) {
+  if (!health) return null;
+  return (
+    <div className={card}>
+      <h2 className="mb-3 text-lg font-semibold text-white">Health</h2>
+      {health.length === 0 && <div className="text-sm text-dark-100">No live vaults.</div>}
+      {health.map(h => (
+        <div key={h.slug} className="mb-3 border-t border-steel-750 pt-3 first:border-0 first:pt-0">
+          <div className="text-sm text-white">
+            {h.name}{' '}
+            <span className={h.ok ? 'text-green-400' : 'text-yellow-300'}>
+              {h.ok ? 'OK' : `${h.issues.length} issue(s)`}
+            </span>
+            <span className="ml-2 text-xs text-dark-100">checked {new Date(h.checkedAt).toLocaleTimeString()}</span>
+          </div>
+          <ul className="mt-1 text-xs">
+            {h.issues.map(i => (
+              <li key={i.code} className={i.severity === 'critical' ? 'text-red-300' : 'text-yellow-200'}>
+                {i.severity}: {i.message}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function AdoptionTable({ report }) {
   if (!report) return null;
   const rows = report.vaults ?? [];
@@ -231,6 +259,7 @@ function PilotAdminPage() {
   const [assets, setAssets] = useState([]);
   const [vaults, setVaults] = useState([]);
   const [report, setReport] = useState(null);
+  const [health, setHealth] = useState(null);
 
   useEffect(() => {
     PilotApiProvider.getAssets()
@@ -246,6 +275,15 @@ function PilotAdminPage() {
       toast.error(errText(err));
     }
   }, [token]);
+
+  const loadHealth = async () => {
+    if (!token) return toast.error('Enter the admin token');
+    try {
+      setHealth((await PilotApiProvider.getHealth(token, true)).data);
+    } catch (err) {
+      toast.error(errText(err));
+    }
+  };
 
   const loadReport = async () => {
     if (!token) return toast.error('Enter the admin token');
@@ -279,6 +317,13 @@ function PilotAdminPage() {
         </button>
         <button
           type="button"
+          onClick={loadHealth}
+          className="rounded-lg bg-steel-750 px-4 py-2 text-white hover:bg-steel-700"
+        >
+          Health check
+        </button>
+        <button
+          type="button"
           onClick={loadReport}
           className="rounded-lg bg-steel-750 px-4 py-2 text-white hover:bg-steel-700"
         >
@@ -286,6 +331,7 @@ function PilotAdminPage() {
         </button>
       </div>
 
+      <HealthPanel health={health} />
       <VaultTable token={token} vaults={vaults} onChange={load} />
       <RegisterForm token={token} assets={assets} onDone={load} />
       <AdoptionTable report={report} />

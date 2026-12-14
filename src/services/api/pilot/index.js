@@ -33,6 +33,14 @@ export class PilotApiProvider {
     );
   }
 
+  /** Monitor results per vault; refresh = run a check now. */
+  static getHealth(token, refresh = false) {
+    return axiosInstance.get(`${BASE}/admin/health`, {
+      params: refresh ? { refresh: 1 } : {},
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  }
+
   static getAdoption(token) {
     return axiosInstance.get(`${BASE}/adoption`, { headers: { Authorization: `Bearer ${token}` } });
   }
