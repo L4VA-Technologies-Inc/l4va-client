@@ -30,6 +30,7 @@ const Proposal = ({ p, slug, assetLabel }) => {
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const open = p.status === 'active' && new Date(p.voting_ends_at).getTime() > Date.now();
+  const veto = p.mode === 'veto';
   const effect = rebalanceEffect(p);
 
   const vote = async support => {
@@ -58,7 +59,13 @@ const Proposal = ({ p, slug, assetLabel }) => {
         {p.source === 'ai' ? 'Proposed by the vault AI' : 'Proposed by the admin'}
         {p.mandate_version ? ` under mandate v${p.mandate_version}` : ''} · Yes {pct(p.yes_weight, p.supply_at_open)}% ·
         No {pct(p.no_weight, p.supply_at_open)}% of outside supply ·{' '}
-        {open ? `voting ends ${new Date(p.voting_ends_at).toLocaleString()}` : 'voting closed'}
+        {veto
+          ? open
+            ? `runs automatically ${new Date(p.voting_ends_at).toLocaleString()} unless holders block it`
+            : 'veto window closed'
+          : open
+            ? `voting ends ${new Date(p.voting_ends_at).toLocaleString()}`
+            : 'voting closed'}
       </div>
       {STATUS_HINT[p.status] && (
         <div className="mt-2 text-xs text-dark-100">
@@ -83,7 +90,7 @@ const Proposal = ({ p, slug, assetLabel }) => {
             onClick={() => vote(true)}
             className="rounded-lg bg-orange-500 px-3 py-1.5 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-50"
           >
-            Vote yes
+            {veto ? 'Support' : 'Vote yes'}
           </button>
           <button
             type="button"
@@ -91,7 +98,7 @@ const Proposal = ({ p, slug, assetLabel }) => {
             onClick={() => vote(false)}
             className="rounded-lg border border-steel-750 px-3 py-1.5 text-sm text-white hover:bg-steel-800 disabled:opacity-50"
           >
-            Vote no
+            {veto ? 'Block (veto)' : 'Vote no'}
           </button>
         </div>
       )}

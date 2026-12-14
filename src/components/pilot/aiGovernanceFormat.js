@@ -11,6 +11,12 @@ export const describeAction = (action, assetLabel = 'silver') => {
       return 'Resume buying and redeeming';
     case 'set_fee':
       return `Set the fee to ${(action.feeBps / 100).toFixed(2)}%`;
+    case 'mandate': {
+      const m = action.mandate ?? {};
+      const mode =
+        m.execution === 'auto' ? `trades run after a ${m.vetoHours ?? 2} h veto window` : 'every trade needs a vote';
+      return `Change the mandate: ${(m.rules ?? []).length} rule(s), ${mode}`;
+    }
     case 'rebalance': {
       const units = Number(action.units);
       const what = `${units} ${assetLabel} unit${units === 1 ? '' : 's'}`;

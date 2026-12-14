@@ -47,7 +47,9 @@ export const AiStrategyCard = ({ mandate, versions = [], live }) => {
           Fee range: {(l.minFeeBps / 100).toFixed(2)}% – {(l.maxFeeBps / 100).toFixed(2)}%
         </div>
         <div>
-          Holders vote for {mandate.votingHours} h, quorum {mandate.quorumPct}% of outside supply
+          {mandate.execution === 'auto'
+            ? `Holders approved this mandate. Trades inside it run automatically after a ${mandate.vetoHours} h veto window (blocked if ${mandate.vetoPct}% of outside supply votes no). Mandate changes: ${mandate.votingHours} h vote, quorum ${mandate.quorumPct}%`
+            : `Holders vote on every action for ${mandate.votingHours} h, quorum ${mandate.quorumPct}% of outside supply`}
         </div>
         <div>AI starts once outside holders own {l.minOutsideVtPct}% of supply</div>
       </div>

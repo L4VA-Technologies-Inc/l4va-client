@@ -110,6 +110,9 @@ export const AiMandateEditor = ({ mandate, onSave, onRunAi, assetName = 'the ass
     votingHours: mandate?.votingHours ?? 6,
     quorumPct: mandate?.quorumPct ?? 10,
     aiEnabled: mandate?.aiEnabled ?? false,
+    execution: mandate?.execution ?? 'auto',
+    vetoHours: mandate?.vetoHours ?? 2,
+    vetoPct: mandate?.vetoPct ?? 10,
   }));
   const set = patch => setDraft(d => ({ ...d, ...patch }));
   const setLimit = (k, v) => setDraft(d => ({ ...d, limits: { ...d.limits, [k]: v } }));
@@ -191,7 +194,23 @@ export const AiMandateEditor = ({ mandate, onSave, onRunAi, assetName = 'the ass
         <Num label="Max fee, bps" value={draft.limits.maxFeeBps} step="1" onChange={v => setLimit('maxFeeBps', v)} />
         <Num label="Voting hours" value={draft.votingHours} step="1" onChange={v => set({ votingHours: v })} />
         <Num label="Quorum %" value={draft.quorumPct} onChange={v => set({ quorumPct: v })} />
+        <label className="flex flex-col gap-1 text-xs text-dark-100">
+          Execution
+          <select className={input} value={draft.execution} onChange={e => set({ execution: e.target.value })}>
+            <option value="auto">auto: trades run after a veto window</option>
+            <option value="vote">vote: holders vote on every trade</option>
+          </select>
+        </label>
+        {draft.execution === 'auto' && (
+          <>
+            <Num label="Veto window, hours" value={draft.vetoHours} step="1" onChange={v => set({ vetoHours: v })} />
+            <Num label="Veto threshold %" value={draft.vetoPct} onChange={v => set({ vetoPct: v })} />
+          </>
+        )}
       </div>
+      <p className="mt-2 text-xs text-dark-100">
+        With outside holders, saving opens a holder vote on this mandate; it applies only if the vote passes.
+      </p>
 
       <div className="mt-4 flex flex-wrap gap-4 text-white">
         {ACTIONS.map(a => (
@@ -223,12 +242,15 @@ export const AiMandateEditor = ({ mandate, onSave, onRunAi, assetName = 'the ass
           onClick={() =>
             run(
               () => onSave(draft, token),
-              r => `Saved mandate v${r?.data?.version ?? ''}`
+              r =>
+                r?.data?.proposal
+                  ? 'Mandate change submitted to a holder vote'
+                  : `Mandate v${r?.data?.mandate?.version ?? ''} applied (no outside holders yet)`
             )
           }
           className="rounded-lg bg-orange-500 px-4 py-2 font-semibold text-white hover:bg-orange-600 disabled:opacity-50"
         >
-          Save as new version
+          Propose mandate
         </button>
         <button
           type="button"
