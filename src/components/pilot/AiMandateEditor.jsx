@@ -49,7 +49,24 @@ const RuleRow = ({ rule, onChange, onRemove, assetName }) => {
             <Num label="Max USDCx %" value={rule.maxStablePct} onChange={v => set({ maxStablePct: v })} />
           </>
         )}
-        {rule.type !== 'band' && (
+        {rule.type === 'regime' && (
+          <>
+            <Num label="Window, hours" value={rule.windowHours} step="1" onChange={v => set({ windowHours: v })} />
+            <Num label="Deadband %" value={rule.deadbandPct} onChange={v => set({ deadbandPct: v })} />
+            <Num label="Tolerance %" value={rule.tolerancePct} onChange={v => set({ tolerancePct: v })} />
+            {(rule.regimes ?? []).map((r, i) => (
+              <Num
+                key={r.name}
+                label={`${r.name} (score ≥ ${r.minScore}) asset %`}
+                value={r.targetAssetPct}
+                onChange={v =>
+                  set({ regimes: rule.regimes.map((x, j) => (j === i ? { ...x, targetAssetPct: v } : x)) })
+                }
+              />
+            ))}
+          </>
+        )}
+        {(rule.type === 'move' || rule.type === 'level') && (
           <>
             <label className="flex flex-col gap-1 text-xs text-dark-100">
               Side

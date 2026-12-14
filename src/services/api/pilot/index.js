@@ -10,6 +10,33 @@ export class PilotApiProvider {
     return axiosInstance.get(`${BASE}/vaults`);
   }
 
+  /** Curated assets and templates the factory can deploy. */
+  static getAssets() {
+    return axiosInstance.get(`${BASE}/assets`);
+  }
+
+  // --- admin (token = admin service token, kept in memory by the caller) ---
+
+  static listAllVaults(token) {
+    return axiosInstance.get(`${BASE}/admin/vaults`, { headers: { Authorization: `Bearer ${token}` } });
+  }
+
+  static registerVault(body, token) {
+    return axiosInstance.post(`${BASE}/admin/vaults`, body, { headers: { Authorization: `Bearer ${token}` } });
+  }
+
+  static setVaultStatus(slug, status, token) {
+    return axiosInstance.patch(
+      `${BASE}/admin/vaults/${encodeURIComponent(slug)}/status`,
+      { status },
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+  }
+
+  static getAdoption(token) {
+    return axiosInstance.get(`${BASE}/adoption`, { headers: { Authorization: `Bearer ${token}` } });
+  }
+
   /** One vault: registry entry + treasury, NAV, VT price. */
   static getVault(slug) {
     return axiosInstance.get(`${V(slug)}`);
@@ -71,6 +98,12 @@ export class PilotApiProvider {
     return axiosInstance.get(`${BASE}/tx/${hash}`, { params: { validTo: validToMs } });
   }
 
+  /** Adds the wallet witness and checks the vault state; the wallet then submits it itself. */
+  static assemble(slug, { txCbor, witness }) {
+    return axiosInstance.post(`${V(slug)}/assemble`, { txCbor, witness });
+  }
+
+  /** Fallback relay for wallets without submitTx. */
   static submit(slug, { txCbor, witness }) {
     return axiosInstance.post(`${V(slug)}/submit`, { txCbor, witness });
   }

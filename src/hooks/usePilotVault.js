@@ -41,6 +41,25 @@ export const usePilotVault = slug =>
   });
 
 const POLL_MS = 6000;
+
+/** The vault was spent by another tx between build and submit (API 409 or node rejection). */
+const isStale = err =>
+  err?.response?.status === 409 ||
+  /BadInputsUTxO|UnknownInputs|ConflictingInputs|already been spent/i.test(String(err?.info ?? err?.message ?? err));
+
+/**
+ * Catalyst counts fees of txs the user's own wallet signs, pays and submits. The API only
+ * attaches the witness and checks the vault state; the wallet broadcasts. Wallets without
+ * submitTx fall back to the API relay.
+ */
+const submitFromWallet = async (wallet, slug, txCbor, witness) => {
+  if (typeof wallet.handler?.submitTx !== 'function') {
+    return (await PilotApiProvider.submit(slug, { txCbor, witness })).data;
+  }
+  const { data } = await PilotApiProvider.assemble(slug, { txCbor, witness });
+  await wallet.handler.submitTx(data.txCbor);
+  return { txHash: data.txHash };
+};
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /**
@@ -82,10 +101,10 @@ export const usePilotTrade = slug => {
 
           setStatus('submitting');
           try {
-            ({ data } = await PilotApiProvider.submit(slug, { txCbor: built.txCbor, witness }));
+            data = await submitFromWallet(wallet, slug, built.txCbor, witness);
             break;
           } catch (err) {
-            if (err?.response?.status !== 409 || attempt >= 1) throw err;
+            if (!isStale(err) || attempt >= 1) throw err;
             toast('Another trade just went through. Please sign the refreshed transaction.');
           }
         }

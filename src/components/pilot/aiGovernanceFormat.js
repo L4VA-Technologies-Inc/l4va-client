@@ -37,6 +37,15 @@ export const ruleText = rule => {
       if (rule.above) parts.push(`rises to ${money(rule.above)}`);
       return `${rule.side === 'buy' ? 'Buy' : 'Sell'} ${rule.tradePct}% of NAV when the price ${parts.join(' or ')}`;
     }
+    case 'regime': {
+      const days = rule.windowHours % 24 === 0 ? `${rule.windowHours / 24} d` : `${rule.windowHours} h`;
+      const regimes = [...(rule.regimes ?? [])]
+        .sort((x, y) => y.minScore - x.minScore)
+        .map(r => `${r.name} ${r.targetAssetPct}%`)
+        .join(' / ');
+      const signals = (rule.signals ?? []).map(s => s.label).join(', ');
+      return `Macro regime (${signals}, ${days} change): asset share ${regimes}, ±${rule.tolerancePct}% tolerance`;
+    }
     default:
       return rule.type;
   }
@@ -97,6 +106,9 @@ export const ruleStatus = (rule, { stablePct, price, history }) => {
       const hit = (rule.below && price <= rule.below) || (rule.above && price >= rule.above);
       return { text: `now ${money(price)}`, hit: !!hit };
     }
+    case 'regime':
+      // Macro signals are evaluated on the server; the decision log shows the score.
+      return { text: 'evaluated by the AI run', hit: false };
     default:
       return { text: '', hit: false };
   }
