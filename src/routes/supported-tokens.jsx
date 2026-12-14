@@ -86,9 +86,9 @@ const SupportedTokensPage = () => {
         </div>
 
         {/* Desktop table */}
-        <div className="hidden md:block overflow-x-auto">
+        <div className="hidden md:block overflow-auto max-h-[560px]">
           <table className="w-full text-sm">
-            <thead>
+            <thead className="sticky top-0 z-10 bg-steel-950">
               <tr className="text-left text-xs uppercase text-dark-100">
                 <th className="px-2 py-2 font-medium">Token</th>
                 <th className="px-2 py-2 font-medium">Type</th>
@@ -121,7 +121,7 @@ const SupportedTokensPage = () => {
         </div>
 
         {/* Mobile cards */}
-        <div className="md:hidden flex flex-col gap-2">
+        <div className="md:hidden flex flex-col gap-2 overflow-y-auto max-h-[70vh]">
           {visible.map(t => (
             <div key={t.address} className="rounded-xl bg-steel-850 p-3">
               <div className="flex items-start justify-between gap-3">

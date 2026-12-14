@@ -184,11 +184,12 @@ export const CreateVaultForm = ({ vault, setVault, initialStep = 1, aiPrefilled 
     }));
   }, [isAcquireOnly, isRobinHood, vaultData.acquireReserve, vaultData.liquidityPoolContribution, presets]);
 
+  // Acquire-only vaults (index included) have no contributors, so semi-private falls back to public.
   useEffect(() => {
-    if (isRobinHood && vaultData.privacy && vaultData.privacy !== VAULT_PRIVACY_TYPES.PUBLIC) {
+    if (isAcquireOnly && vaultData.privacy === VAULT_PRIVACY_TYPES.SEMI_PRIVATE) {
       setVaultData(prev => ({ ...prev, privacy: VAULT_PRIVACY_TYPES.PUBLIC }));
     }
-  }, [isRobinHood, vaultData.privacy]);
+  }, [isAcquireOnly, vaultData.privacy]);
 
   // A vault type the chain no longer offers (a draft moved between chains, or a
   // type switched off in settings) falls back to whatever that chain does offer.

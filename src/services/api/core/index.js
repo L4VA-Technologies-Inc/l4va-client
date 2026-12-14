@@ -27,6 +27,10 @@ export class CoreApiProvider {
     return await axiosInstance.get(CoreConfigProvider.supportTicket());
   }
 
+  static async getSupportUnread() {
+    return await axiosInstance.get(CoreConfigProvider.supportUnread());
+  }
+
   static async openSupportTicket(data) {
     return await axiosInstance.post(CoreConfigProvider.supportTicket(), data);
   }

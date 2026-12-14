@@ -82,6 +82,74 @@ const COLLAPSED_ROWS = 5;
  * Every live position in the v4 pool (vault and other LPs), share by value. Voting and payouts
  * count only the VT inside a position, so an ETH-only (out-of-range) position has no vote.
  */
+const feeValue = p => {
+  const n = Number(p.feesValueNative);
+  return p.feesValueNative === null || p.feesValueNative === undefined || !Number.isFinite(n) ? null : n;
+};
+
+const feesTitle = (p, ticker) =>
+  feeValue(p) === null
+    ? 'Fees could not be read'
+    : `Uncollected trading fees: ${formatAmount(p.feesVt, 2)} ${ticker} + ${formatAmount(p.feesNative)} ETH`;
+
+const Badge = ({ className, title, children }) => (
+  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] ${className}`} title={title}>
+    {children}
+  </span>
+);
+
+const OwnerCell = ({ p, me, positionsUrl }) => {
+  const label = p.isVault ? 'Vault' : shortAddress(p.owner);
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
+      {positionsUrl ? (
+        <a
+          href={`${positionsUrl}/instance/${p.tokenId}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-mono hover:underline"
+          title={`Position #${p.tokenId} · ${p.owner}`}
+        >
+          {label}
+        </a>
+      ) : (
+        <span className="font-mono">{label}</span>
+      )}
+      {me && p.owner === me && <Badge className="bg-emerald-500/10 text-emerald-400">You</Badge>}
+      {!p.inRange && (
+        <Badge
+          className="bg-yellow-400/10 text-yellow-400"
+          title="The pool price is outside this position's range: it holds one token and earns no fees until the price returns."
+        >
+          Out of range
+        </Badge>
+      )}
+    </div>
+  );
+};
+
+/** Value incl. fees, with the fee part underneath (only when there is something to show). */
+const ValueCell = ({ p, money, ticker, align = 'right' }) => {
+  const fees = feeValue(p);
+  const total = Number(p.valueNative) + (fees ?? 0);
+  return (
+    <div className={align === 'right' ? 'text-right' : ''}>
+      <p className="font-semibold">{money(total)}</p>
+      {fees !== null && (
+        <p className={`text-[11px] ${fees > 0 ? 'text-emerald-400' : 'text-dark-100'}`} title={feesTitle(p, ticker)}>
+          +{money(fees)} fees
+        </p>
+      )}
+    </div>
+  );
+};
+
+const sharePct = p => (p.sharePct === null ? '—' : `${formatAmount(p.sharePct, 2)}%`);
+
+/**
+ * Every live position in the v4 pool (vault and other LPs), share by value. Value includes the
+ * position's uncollected trading fees. Table on desktop, compact cards on mobile (no sideways scroll).
+ */
 const PoolPositions = ({ positions, ticker, money, positionsUrl, account }) => {
   const [expanded, setExpanded] = useState(false);
   const me = account?.toLowerCase();
@@ -89,7 +157,7 @@ const PoolPositions = ({ positions, ticker, money, positionsUrl, account }) => {
   const others = positions.filter(p => !p.isVault).length;
 
   return (
-    <div className="space-y-3 rounded-lg bg-steel-850 p-4 lg:col-span-2">
+    <div className="space-y-3 rounded-lg bg-steel-850 p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="text-xs font-semibold uppercase tracking-wider text-white">
           Positions ({positions.length})
@@ -97,68 +165,62 @@ const PoolPositions = ({ positions, ticker, money, positionsUrl, account }) => {
             {positions.length - others} vault · {others} other
           </span>
         </p>
-        <p className="text-[11px] text-dark-100" title="Voting and payouts count only the VT inside a position.">
-          Share by value · votes count VT in position only
+        <p
+          className="hidden text-[11px] text-dark-100 sm:block"
+          title="Voting and payouts count only the VT inside a position."
+        >
+          Value incl. uncollected fees · votes count VT only
         </p>
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[520px] text-sm">
-          <thead>
-            <tr className="text-left text-[11px] uppercase tracking-wider text-dark-100">
-              <th className="pb-2 font-semibold">Owner</th>
-              <th className="pb-2 text-right font-semibold">{ticker}</th>
-              <th className="pb-2 text-right font-semibold">ETH</th>
-              <th className="pb-2 text-right font-semibold">Value</th>
-              <th className="pb-2 text-right font-semibold">Share</th>
+
+      {positions.length === 0 && <p className="text-sm text-dark-100">No liquidity in the pool right now.</p>}
+
+      {/* Desktop */}
+      <table className={`hidden w-full table-fixed text-sm ${positions.length ? 'md:table' : ''}`}>
+        <thead>
+          <tr className="text-left text-[11px] uppercase tracking-wider text-dark-100">
+            <th className="w-[34%] pb-2 font-semibold">Owner</th>
+            <th className="pb-2 text-right font-semibold">{ticker}</th>
+            <th className="pb-2 text-right font-semibold">ETH</th>
+            <th className="pb-2 text-right font-semibold">Value</th>
+            <th className="w-[12%] pb-2 text-right font-semibold">Share</th>
+          </tr>
+        </thead>
+        <tbody className="tabular-nums">
+          {rows.map(p => (
+            <tr key={p.tokenId} className="border-t border-steel-800 align-top">
+              <td className="py-2.5">
+                <OwnerCell p={p} me={me} positionsUrl={positionsUrl} />
+              </td>
+              <td className="truncate py-2.5 text-right">{formatAmount(p.vt, 2)}</td>
+              <td className="truncate py-2.5 text-right">{formatAmount(p.native)}</td>
+              <td className="py-2.5">
+                <ValueCell p={p} money={money} ticker={ticker} />
+              </td>
+              <td className="py-2.5 text-right">{sharePct(p)}</td>
             </tr>
-          </thead>
-          <tbody className="tabular-nums">
-            {rows.map(p => (
-              <tr key={p.tokenId} className="border-t border-steel-800">
-                <td className="py-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {positionsUrl ? (
-                      <a
-                        href={`${positionsUrl}/instance/${p.tokenId}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-mono hover:underline"
-                        title={`Position #${p.tokenId} · ${p.owner}`}
-                      >
-                        {p.isVault ? 'Vault' : shortAddress(p.owner)}
-                      </a>
-                    ) : (
-                      <span className="font-mono">{p.isVault ? 'Vault' : shortAddress(p.owner)}</span>
-                    )}
-                    {p.isVault && (
-                      <span className="rounded-full bg-orange-500/10 px-2 py-0.5 text-[10px] text-orange-500">
-                        Vault
-                      </span>
-                    )}
-                    {me && p.owner === me && (
-                      <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] text-emerald-400">
-                        You
-                      </span>
-                    )}
-                    {!p.inRange && (
-                      <span
-                        className="rounded-full bg-yellow-400/10 px-2 py-0.5 text-[10px] text-yellow-400"
-                        title="The pool price is outside this position's range: it holds one token and earns no fees until the price returns."
-                      >
-                        Out of range
-                      </span>
-                    )}
-                  </div>
-                </td>
-                <td className="py-2 text-right">{formatAmount(p.vt, 2)}</td>
-                <td className="py-2 text-right">{formatAmount(p.native)}</td>
-                <td className="py-2 text-right">{money(p.valueNative)}</td>
-                <td className="py-2 text-right">{p.sharePct === null ? '—' : `${formatAmount(p.sharePct, 2)}%`}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+          ))}
+        </tbody>
+      </table>
+
+      {/* Mobile */}
+      <ul className="divide-y divide-steel-800 tabular-nums md:hidden">
+        {rows.map(p => (
+          <li key={p.tokenId} className="flex items-start justify-between gap-3 py-2.5 text-sm">
+            <div className="min-w-0 space-y-1">
+              <OwnerCell p={p} me={me} positionsUrl={positionsUrl} />
+              <p className="truncate text-xs text-dark-100">
+                {formatAmount(p.vt, 2)} {ticker} · {formatAmount(p.native)} ETH
+              </p>
+            </div>
+            <div className="shrink-0 text-right">
+              <ValueCell p={p} money={money} ticker={ticker} />
+              <p className="text-[11px] text-dark-100">{sharePct(p)}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+
       {positions.length > COLLAPSED_ROWS && (
         <button type="button" onClick={() => setExpanded(v => !v)} className="text-xs text-dark-100 hover:text-white">
           {expanded ? 'Show less' : `Show all ${positions.length}`}
@@ -224,25 +286,33 @@ export const VaultLiquidityPool = ({ vault }) => {
       ? Number(lp.reserveNative) * 2
       : null;
   const vaultValue = hasPositions ? Number(lp.vaultValueNative) / 1e18 : vaultNative === null ? null : vaultNative * 2;
+  const poolFees = hasPositions ? Number(lp.totalFeesValueNative) : NaN;
+  const feeTier = hasPositions && lp.feeTier ? `${Number(lp.feeTier) / 10000}%` : null;
   const positionsUrl = lp.positionManager
     ? getAddressUrl(lp.positionManager, ChainType.ROBINHOOD).replace('/address/', '/token/')
     : null;
 
   return (
     <section className="mb-8 space-y-5 rounded-xl border border-steel-800 p-5 md:p-6">
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div className="flex items-center gap-2">
-          <Droplets className="h-5 w-5 text-orange-500" />
-          <h3 className="font-russo text-lg uppercase">Liquidity pool</h3>
-          <span className="text-xs text-dark-100">
-            {ticker} / ETH · {vault.liquidityPoolContribution}% LP
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <div className="flex items-center gap-2">
+            <Droplets className="h-5 w-5 shrink-0 text-orange-500" />
+            <h3 className="font-russo text-lg uppercase">Liquidity pool</h3>
+          </div>
+          <p className="flex flex-wrap items-center gap-x-1 text-xs text-dark-100">
+            {ticker} / ETH
             {lp.protocol && ` · Uniswap ${isV4 ? 'v4' : 'V2'}`}
-            {hasPositions && lp.status === 'provided' && priceLabel && (
-              <>{` · ${priceLabel}${currency === 'eth' ? ' ETH' : ''} / ${ticker} · TVL ${money(poolValue)}`}</>
+            {feeTier && ` · ${feeTier} fee`}
+            {isV4 && lp.poolId && (
+              <>
+                {' · '}
+                <CopyId value={lp.poolId} />
+              </>
             )}
-          </span>
+          </p>
         </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-x-4 gap-y-1 text-sm">
           {link && (
             <a
               href={link.href}
@@ -259,7 +329,7 @@ export const VaultLiquidityPool = ({ vault }) => {
               href={poolUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-1 text-dark-100 hover:text-white"
+              className="flex items-center gap-1 whitespace-nowrap text-dark-100 hover:text-white"
             >
               View pool
               <ExternalLink className="h-4 w-4" />
@@ -268,14 +338,17 @@ export const VaultLiquidityPool = ({ vault }) => {
         </div>
       </div>
 
-      {isV4 && lp.poolId && (
-        <p className="flex items-center gap-2 text-xs text-dark-100">
-          Pool ID <CopyId value={lp.poolId} />
-        </p>
+      {hasPositions && lp.status === 'provided' && (
+        <div className="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-4">
+          <Stat label={`Price / ${ticker}`} value={priceLabel} unit={currency === 'eth' ? 'ETH' : undefined} />
+          <div title="Trading fees earned by all positions and not yet collected" className="min-w-0">
+            <Stat label="Fees earned" value={Number.isFinite(poolFees) ? money(poolFees) : '—'} />
+          </div>
+        </div>
       )}
 
       {lp.status === 'provided' ? (
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        <div className={hasPositions ? '' : 'grid grid-cols-1 gap-3 lg:grid-cols-2'}>
           {!hasPositions && (
             <>
               <StatGroup title="Pool total" hint="All liquidity providers">

@@ -41,34 +41,32 @@ const OUTCOME_PILL = {
   blue: 'bg-blue-500/15 text-blue-400',
 };
 
-/** Final node: a card with a coloured edge, a title, a status pill and an explanation. */
-export const TimelineOutcome = ({ icon, tone, title, pill, text, mono = false, date, children }) => (
-  <TimelineNode icon={icon} tone={tone} isLast>
-    <div className="relative overflow-hidden rounded-xl border border-steel-750 bg-steel-850 py-3 pl-4 pr-3">
-      <span className={clsx('absolute inset-y-0 left-0 w-1', OUTCOME_BAR[tone])} />
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm font-semibold text-white">{title}</span>
-        {pill && (
-          <span
-            className={clsx(
-              'text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full',
-              OUTCOME_PILL[tone]
-            )}
-          >
-            {pill}
-          </span>
-        )}
-        {date && <span className="ml-auto text-xs text-dark-100">{date}</span>}
-      </div>
-      {text &&
-        (mono ? (
-          <p className="mt-2 rounded-md bg-steel-950/60 border border-steel-750 px-2 py-1.5 font-mono text-xs text-rose-300 break-words">
-            {text}
-          </p>
-        ) : (
-          <p className="mt-1 text-sm text-gray-300">{text}</p>
-        ))}
-      {children}
+/** Outcome card: a coloured edge, a title, a status pill and an explanation. No rail icon. */
+export const TimelineOutcome = ({ tone, title, pill, text, mono = false, date, children }) => (
+  <div className="relative overflow-hidden rounded-xl border border-steel-750 bg-steel-850 py-3 pl-4 pr-3">
+    <span className={clsx('absolute inset-y-0 left-0 w-1', OUTCOME_BAR[tone])} />
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="text-sm font-semibold text-white">{title}</span>
+      {pill && (
+        <span
+          className={clsx(
+            'text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full',
+            OUTCOME_PILL[tone]
+          )}
+        >
+          {pill}
+        </span>
+      )}
+      {date && <span className="ml-auto text-xs text-dark-100">{date}</span>}
     </div>
-  </TimelineNode>
+    {text &&
+      (mono ? (
+        <p className="mt-2 rounded-md bg-steel-950/60 border border-steel-750 px-2 py-1.5 font-mono text-xs text-rose-300 break-words">
+          {text}
+        </p>
+      ) : (
+        <p className="mt-1 text-sm text-gray-300">{text}</p>
+      ))}
+    {children}
+  </div>
 );

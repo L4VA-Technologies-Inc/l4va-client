@@ -145,7 +145,10 @@ export const VaultSettings = ({ vault }) => {
     functionName: 'totalSupply',
     query: { enabled: isRobinhoodVault && !!evmVaultTokenAddress },
   });
-  const totalSupply = evmTotalSupply !== undefined ? Number(formatUnits(evmTotalSupply, 18)) : vault?.ftTokenSupply;
+  // Before the vault locks nothing is minted yet (on-chain supply is 0), so show the planned mint instead.
+  const isPreLock = ['draft', 'created', 'published', 'contribution', 'acquire'].includes(vault?.vaultStatus);
+  const totalSupply =
+    !isPreLock && evmTotalSupply !== undefined ? Number(formatUnits(evmTotalSupply, 18)) : vault?.ftTokenSupply;
   const canCancelVaultByOwner = isOwner && vault?.canCancelVault;
   // Burn Vault is not supported on Robinhood (EVM) vaults.
   const canBurnVault = isOwner && vault?.vaultStatus === 'failed' && !isRobinhoodVault;
@@ -285,7 +288,12 @@ export const VaultSettings = ({ vault }) => {
                   actions={<AddTokenToWalletButton address={evmVaultTokenAddress} image={vault.vaultImage} />}
                 />
               )}
-              <InfoRow {...tableRow} label="Total Supply" symbol={vault.vaultTokenTicker} value={totalSupply} />
+              <InfoRow
+                {...tableRow}
+                label={isPreLock ? 'Planned Supply' : 'Total Supply'}
+                symbol={vault.vaultTokenTicker}
+                value={totalSupply}
+              />
             </InfoSection>
 
             <InfoSection title="Assets">

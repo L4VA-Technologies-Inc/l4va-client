@@ -750,7 +750,9 @@ export const AiVaultPreview = ({
     ...(Number(vault.tokensForAcquires) === 0 ? [] : ['acquireWindowDuration', 'acquireOpenWindowType']),
     // Conditional requirements from the API spec (per chain, config-overridable).
     ...conditionallyRequiredFields(vault).filter(key => !BASE_REQUIRED_KEYS.includes(key)),
-    ...(vault.privacy === VAULT_PRIVACY_TYPES.PRIVATE && vault.valueMethod === 'lbe' ? ['contributorWhitelist'] : []),
+    ...(vault.privacy === VAULT_PRIVACY_TYPES.PRIVATE && vault.valueMethod === 'lbe' && !isIndexVault
+      ? ['contributorWhitelist']
+      : []),
     ...(vault.privacy === VAULT_PRIVACY_TYPES.PRIVATE ? ['acquirerWhitelist'] : []),
   ];
   // missingFields lags a beat behind on a brand-new draft (it is only computed once the first
@@ -817,17 +819,21 @@ export const AiVaultPreview = ({
     });
   };
 
+  // Acquire-only vaults (index included) have no contributors, so semi-private means nothing there.
   const privacyOptions = (
-    isRobinHood
-      ? VAULT_PRIVACY_OPTIONS.filter(option => option.name === VAULT_PRIVACY_TYPES.PUBLIC)
+    vault.isAcquireOnly === true || isIndexVault
+      ? VAULT_PRIVACY_OPTIONS.filter(option => option.name !== VAULT_PRIVACY_TYPES.SEMI_PRIVATE)
       : VAULT_PRIVACY_OPTIONS
-  ).map(option => ({ value: option.name, label: option.label.replace(/ Vault$/i, '') }));
+  ).map(option => ({
+    value: option.name,
+    label: option.label.replace(/ Vault$/i, ''),
+  }));
 
   const isPrivate = vault.privacy === VAULT_PRIVACY_TYPES.PRIVATE;
   const isSemiPrivate = vault.privacy === VAULT_PRIVACY_TYPES.SEMI_PRIVATE;
   const isAcquireOnly = vault.isAcquireOnly === true;
   const hasAcquireWindow = Number(vault.tokensForAcquires) !== 0;
-  const showContributorWhitelist = (isPrivate && vault.valueMethod === 'lbe') || isSemiPrivate;
+  const showContributorWhitelist = (isPrivate && vault.valueMethod === 'lbe' && !isIndexVault) || isSemiPrivate;
   const showAcquirerWhitelist = isPrivate || isSemiPrivate;
   const contributorWallets = filledWallets(vault.contributorWhitelist);
   const acquirerWallets = filledWallets(vault.acquirerWhitelist);

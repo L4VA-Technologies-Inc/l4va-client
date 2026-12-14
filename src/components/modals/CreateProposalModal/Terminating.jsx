@@ -4,6 +4,7 @@ import { formatEther } from 'viem';
 
 import { AssetsModalConfirm } from '@/components/modals/CreateProposalModal/AssetsModalConfirm.jsx';
 import { ProposalOutcome } from '@/components/modals/CreateProposalModal/ProposalOutcome.jsx';
+import { buildEvmTerminationSteps } from '@/components/modals/CreateProposalModal/terminationOutcome.js';
 import { useVaultAssetsForProposalByType } from '@/services/api/queries';
 import { formatNum } from '@/utils/core.utils.js';
 import { useCurrency } from '@/hooks/useCurrency';
@@ -304,8 +305,9 @@ function EvmTerminationSteps({ evm }) {
   return (
     <ProposalOutcome
       collapsible={false}
-      steps={[
-        lp
+      steps={buildEvmTerminationSteps({
+        claimWindowDays: evm.claimWindowDays,
+        lpStep: lp
           ? {
               title: 'Liquidity is withdrawn from Uniswap.',
               detail:
@@ -317,21 +319,7 @@ function EvmTerminationSteps({ evm }) {
               title: 'No liquidity to withdraw.',
               detail: 'The vault has no Uniswap liquidity position.',
             },
-        {
-          title: 'Governance ends.',
-          detail: 'All other open proposals of this vault are closed as rejected and their fees refunded.',
-        },
-        {
-          title: 'Holders redeem.',
-          detail:
-            'Each holder burns all of their VT and receives their share of every asset above in one ' +
-            "transaction. Holders who don't act can be paid out by the operator.",
-        },
-        {
-          title: `Redemption window: ${evm.claimWindowDays} days.`,
-          detail: 'Whatever is not redeemed by then goes to the treasury.',
-        },
-      ]}
+      })}
     />
   );
 }

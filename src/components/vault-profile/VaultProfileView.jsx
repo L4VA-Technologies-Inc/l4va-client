@@ -1,4 +1,4 @@
-import { Copy, EyeIcon, User, Share, BarChart3, Info, Pencil } from 'lucide-react';
+import { Copy, EyeIcon, User, Share, BarChart3, Info, Pencil, Lock } from 'lucide-react';
 import { useState, useRef, useEffect, lazy, Suspense } from 'react';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import toast from 'react-hot-toast';
@@ -19,6 +19,7 @@ import { ChainType } from '@/utils/types';
 import { VaultCountdown } from '@/components/vault-profile/VaultCountdown';
 import { VaultTerminationRedeem } from '@/components/vault-profile/VaultTerminationRedeem';
 import { EvmAllocationUnlockNotice } from '@/components/vault-profile/EvmAllocationUnlockNotice';
+import { RecurringExpansionNotice } from '@/components/vault-profile/RecurringExpansionNotice';
 import { reloadOnStaleChunk } from '@/utils/staleChunkReload';
 const VaultContribution = lazy(() =>
   import('@/components/vault-profile/VaultContribution')
@@ -608,6 +609,22 @@ export const VaultProfileView = ({ vault, activeTab: initialTab }) => {
               </HintTooltip>
             )}
             <VaultTypeBadge vault={vault} variant="icon" />
+            {(vault.privacy === 'private' || vault.privacy === 'semi-private') && (
+              <HintTooltip
+                content={
+                  vault.privacy === 'private'
+                    ? 'Private vault · only whitelisted wallets can contribute and acquire'
+                    : 'Semi-private vault · contributing or acquiring is limited to whitelisted wallets'
+                }
+              >
+                <span className="bg-steel-850 px-2 py-1 rounded-full text-sm flex items-center justify-center gap-1 h-7 min-w-[28px]">
+                  <Lock
+                    className="w-4 h-4 text-orange-500"
+                    aria-label={vault.privacy === 'private' ? 'Private vault' : 'Semi-private vault'}
+                  />
+                </span>
+              </HintTooltip>
+            )}
             <HintTooltip content="Total views">
               <span className="bg-steel-850 px-2 py-1 rounded-full text-sm capitalize flex items-center justify-center gap-1 h-7">
                 <EyeIcon className="w-4 h-4 text-orange-500" />
@@ -632,24 +649,26 @@ export const VaultProfileView = ({ vault, activeTab: initialTab }) => {
             <span>{vault.id}</span>
           </div>
 
-          <div className="flex items-center gap-2 text-sm text-dark-100">
-            <span className="font-medium">Wallet:</span>
-            <a
-              href={getAddressUrl(vault.contractAddress, vault.chainType)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:underline hover:text-orange-500 transition-colors"
-            >
-              {substringAddress(vault.contractAddress)}
-            </a>
-            <button
-              onClick={handleCopyWalletAddress}
-              aria-label="Copy wallet address"
-              className="inline-flex items-center gap-2 hover:text-orange-500 transition-colors"
-            >
-              <Copy size={16} className="hover:text-orange-500" />
-            </button>
-          </div>
+          {vault.contractAddress && (
+            <div className="flex items-center gap-2 text-sm text-dark-100">
+              <span className="font-medium">Wallet:</span>
+              <a
+                href={getAddressUrl(vault.contractAddress, vault.chainType)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:underline hover:text-orange-500 transition-colors"
+              >
+                {substringAddress(vault.contractAddress)}
+              </a>
+              <button
+                onClick={handleCopyWalletAddress}
+                aria-label="Copy wallet address"
+                className="inline-flex items-center gap-2 hover:text-orange-500 transition-colors"
+              >
+                <Copy size={16} className="hover:text-orange-500" />
+              </button>
+            </div>
+          )}
 
           {vault.policyId && (
             <div className="flex items-center gap-2 text-sm text-dark-100">
@@ -833,6 +852,7 @@ export const VaultProfileView = ({ vault, activeTab: initialTab }) => {
             />
             {isPhaseTransitioning() && <PhaseTransitionInfo />}
             {isRobinhoodVault && <EvmAllocationUnlockNotice status={vault.evmV13} />}
+            {isRobinhoodVault && <RecurringExpansionNotice vault={vault} />}
           </div>
           <div className="mb-6">{renderFailureBanner()}</div>
           {isRobinhoodVault && vault.vaultStatus === VAULT_STATUSES.TERMINATING && (

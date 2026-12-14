@@ -14,7 +14,7 @@ import {
   INDEX_VAULT_TAGS_OPTIONS,
   VAULT_PRIVACY_TYPES,
   PRIVACY_HINT,
-  PUBLIC_ONLY_PRIVACY_HINT,
+  ACQUIRE_ONLY_PRIVACY_HINT,
 } from '@/components/vaults/constants/vaults.constants';
 import { useNetwork } from '@/hooks/useNetwork';
 import { useCurrency } from '@/hooks/useCurrency';
@@ -49,9 +49,11 @@ export const ConfigureVault = ({
     updateField(name, value);
   };
 
-  const privacyOptions = isCardano
-    ? VAULT_PRIVACY_OPTIONS
-    : VAULT_PRIVACY_OPTIONS.filter(option => option.name === VAULT_PRIVACY_TYPES.PUBLIC);
+  // Acquire-only vaults (index included) have no contributors, so semi-private means nothing there.
+  const isAcquireOnlyVault = isIndexVault || !!data.isAcquireOnly || presetValue === 'acquire_only';
+  const privacyOptions = isAcquireOnlyVault
+    ? VAULT_PRIVACY_OPTIONS.filter(option => option.name !== VAULT_PRIVACY_TYPES.SEMI_PRIVATE)
+    : VAULT_PRIVACY_OPTIONS;
 
   const handleTagAdd = tagValue => {
     const currentTags = data.tags || [];
@@ -157,7 +159,7 @@ export const ConfigureVault = ({
                 options={privacyOptions}
                 value={data.privacy || ''}
                 onChange={value => updateField('privacy', value)}
-                hint={isCardano ? PRIVACY_HINT : PUBLIC_ONLY_PRIVACY_HINT}
+                hint={isAcquireOnlyVault ? ACQUIRE_ONLY_PRIVACY_HINT : PRIVACY_HINT}
               />
               {errors.privacy && <p className="text-red-600 mt-2 text-sm">{errors.privacy}</p>}
             </div>
@@ -295,7 +297,7 @@ export const ConfigureVault = ({
           </div>
         )}
 
-        {data.privacy === VAULT_PRIVACY_TYPES.PRIVATE && data.valueMethod === 'lbe' && (
+        {data.privacy === VAULT_PRIVACY_TYPES.PRIVATE && data.valueMethod === 'lbe' && !isIndexVault && (
           <div>
             <LavaWhitelist
               required

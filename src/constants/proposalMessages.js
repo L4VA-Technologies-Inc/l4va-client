@@ -22,6 +22,8 @@ export const PROPOSAL_EXECUTION_MESSAGES = {
     expansion: 'Vault expansion is being prepared and executed...',
     acquire_expansion: 'Acquire expansion is being prepared and executed...',
     index_reweight: 'The vault is adopting the new weights and trading to them...',
+    stop_recurring_expansion: 'The recurring expansion is being stopped...',
+    cancel_expansion: 'The expansion is being closed. Contributors so far will receive VT shortly...',
     default: 'Proposal actions are being prepared and executed...',
   },
 
@@ -35,6 +37,8 @@ export const PROPOSAL_EXECUTION_MESSAGES = {
     acquire_expansion: currencyLabel =>
       `Acquire expansion has been successfully opened. The vault is now accepting ${currencyLabel} contributions.`,
     index_reweight: 'The vault has adopted the new weights and completed its rebalancing trades.',
+    stop_recurring_expansion: 'The recurring expansion has been stopped. No more rounds will open.',
+    cancel_expansion: 'The expansion has been closed. Contributors receive VT through the usual distribution.',
     termination: {
       default: 'Vault termination has been successfully completed.',
       dao: 'Vault has been successfully terminated by governance vote.',

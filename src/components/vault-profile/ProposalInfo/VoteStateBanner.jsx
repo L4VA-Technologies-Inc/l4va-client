@@ -4,7 +4,6 @@ const VOTE_LABELS = { yes: 'Yes', no: 'No', abstain: 'Abstain' };
 
 const TONES = {
   success: 'bg-green-500/10 border-green-500/30 text-green-400',
-  info: 'bg-blue-500/10 border-blue-500/30 text-blue-400',
   neutral: 'bg-steel-850 border-steel-750 text-gray-300',
 };
 
@@ -31,15 +30,15 @@ export const VoteStateBanner = ({ state, selectedVote, tokenTicker, snapshotDate
 
   if (state === 'signed-out') {
     return (
-      <div className={`flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center ${TONES.info}`}>
-        <Wallet className="w-5 h-5 shrink-0" aria-hidden="true" />
+      <div className={`flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center ${TONES.neutral}`}>
+        <Wallet className="w-5 h-5 shrink-0 text-green-500" aria-hidden="true" />
         <p className="flex-1 text-sm text-gray-300">
           Connect the wallet that holds your {tokenTicker || 'vault'} tokens to vote on this proposal.
         </p>
         <button
           type="button"
           onClick={onConnect}
-          className="shrink-0 rounded-md border border-blue-500/40 px-3 py-1.5 text-sm font-medium text-blue-300 transition-colors hover:bg-blue-500/10"
+          className="shrink-0 rounded-md bg-orange-gradient px-4 py-2 text-sm font-semibold text-slate-950 transition-[filter,transform] duration-150 hover:brightness-110 active:scale-[0.98] motion-reduce:active:scale-100"
         >
           Connect wallet
         </button>

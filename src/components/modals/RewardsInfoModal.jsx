@@ -42,6 +42,12 @@ export const RewardsInfoModal = ({ isOpen, onClose }) => {
               <li>Swapping vault tokens using the widget</li>
               <li>Participating in governance</li>
             </ul>
+            {isRobinHood && (
+              <p className="text-steel-400 text-xs">
+                LP rewards on Robinhood count Uniswap v4 positions in pools with at least $500 of total liquidity (TVL).
+                Positions in smaller pools do not earn LP rewards.
+              </p>
+            )}
           </div>
         </section>
 

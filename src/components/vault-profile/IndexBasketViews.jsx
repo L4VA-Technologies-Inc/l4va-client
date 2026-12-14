@@ -1,56 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { LayoutGrid, List as ListIcon, Search, SlidersHorizontal } from 'lucide-react';
+
+import {
+  DRIFT_ALERT_BPS,
+  DRIFT_NOTICE_BPS,
+  LARGE_BASKET_ASSETS,
+  TOP_N,
+  VIEWS,
+  isDrifting,
+} from './indexBasket.constants';
 
 import { cn } from '@/lib/utils';
 import { formatBps } from '@/components/vaults/index/indexVault.utils';
-
-// Drift below this is noise and shown muted; above the second bound it is flagged.
-// Both are shares of basket plus cash, in bps.
-export const DRIFT_NOTICE_BPS = 200;
-export const DRIFT_ALERT_BPS = 500;
-
-/** From this many assets the summary cards and the List / Tiles / Drift switch appear. */
-export const SWITCHER_MIN_ASSETS = 4;
-/**
- * Above this many assets the basket is "large": the bar shows the top N plus one "Others"
- * segment, and the list gets search, filters, drift sort and a "Show all" fold.
- */
-export const LARGE_BASKET_ASSETS = 12;
-export const TOP_N = 10;
-
-export const OTHERS_COLOR = '#64748B';
-
-const VIEW_STORAGE_KEY = 'l4va:index-basket-view';
-const VIEWS = [
-  { id: 'list', label: 'List', Icon: ListIcon },
-  { id: 'tiles', label: 'Tiles', Icon: LayoutGrid },
-  { id: 'drift', label: 'Drift', Icon: SlidersHorizontal },
-];
-
-const readView = () => {
-  try {
-    const v = window.localStorage.getItem(VIEW_STORAGE_KEY);
-    return VIEWS.some(x => x.id === v) ? v : 'list';
-  } catch {
-    return 'list';
-  }
-};
-
-/** The chosen basket view, remembered per browser. Falls back to List when storage is unavailable. */
-export const useBasketView = () => {
-  const [view, setViewState] = useState(readView);
-  const setView = v => {
-    setViewState(v);
-    try {
-      window.localStorage.setItem(VIEW_STORAGE_KEY, v);
-    } catch {
-      // Private mode or blocked storage: the choice just isn't remembered.
-    }
-  };
-  return [view, setView];
-};
-
-export const isDrifting = a => Math.abs(a.driftBps) >= DRIFT_NOTICE_BPS;
 
 export const ViewSwitch = ({ view, onChange }) => (
   <div role="group" aria-label="Basket view" className="flex gap-1 rounded-lg border border-steel-800 bg-steel-900 p-1">
@@ -107,86 +67,6 @@ export const BasketSummary = ({ portfolio }) => {
       />
     </div>
   );
-};
-
-const FILTERS = [
-  { id: 'all', label: 'All', test: () => true },
-  { id: 'drifting', label: 'Drifting', test: isDrifting },
-  { id: 'over', label: 'Overweight', test: a => a.driftBps >= DRIFT_NOTICE_BPS },
-  { id: 'under', label: 'Underweight', test: a => a.driftBps <= -DRIFT_NOTICE_BPS },
-];
-
-/**
- * Search, filter, sort-by-drift and a top-N fold for a large basket's holdings.
- * Returns the rows to render plus the controls; small baskets skip it and keep their order.
- */
-export const useListControls = (assets, { filter, setFilter }) => {
-  const [query, setQuery] = useState('');
-  const [showAll, setShowAll] = useState(false);
-  const counts = useMemo(() => Object.fromEntries(FILTERS.map(f => [f.id, assets.filter(f.test).length])), [assets]);
-  const q = query.trim().toLowerCase();
-  const matched = useMemo(() => {
-    const test = FILTERS.find(f => f.id === filter)?.test ?? (() => true);
-    return assets
-      .filter(a => test(a))
-      .filter(a => !q || a.symbol?.toLowerCase().includes(q) || a.name?.toLowerCase().includes(q))
-      .sort((a, b) => Math.abs(b.driftBps) - Math.abs(a.driftBps) || b.actualBps - a.actualBps);
-  }, [assets, filter, q]);
-  const rows = showAll ? matched : matched.slice(0, TOP_N);
-
-  const controls = (
-    <div className="flex flex-wrap items-center gap-2">
-      <label className="flex h-10 min-w-[12rem] flex-1 items-center gap-2 rounded-lg border border-steel-800 bg-steel-900 px-3">
-        <Search className="h-4 w-4 text-dark-100" aria-hidden="true" />
-        <span className="sr-only">Search assets</span>
-        <input
-          value={query}
-          onChange={e => {
-            setQuery(e.target.value);
-            setShowAll(false);
-          }}
-          placeholder={`Search ${assets.length} assets`}
-          className="w-full bg-transparent text-sm text-white outline-none placeholder:text-dark-100"
-        />
-      </label>
-      {FILTERS.map(f => (
-        <button
-          key={f.id}
-          type="button"
-          aria-pressed={filter === f.id}
-          onClick={() => {
-            setFilter(f.id);
-            setShowAll(false);
-          }}
-          className={cn(
-            'h-10 rounded-lg border px-3 text-sm font-medium transition-colors',
-            filter === f.id
-              ? 'border-green-500 bg-green-500/10 text-green-400'
-              : 'border-steel-800 bg-steel-900 text-white hover:border-steel-600'
-          )}
-        >
-          {f.label} <span className="tabular-nums text-dark-100">{counts[f.id]}</span>
-        </button>
-      ))}
-    </div>
-  );
-
-  const footer =
-    matched.length === 0 ? (
-      <p className="py-4 text-center text-sm text-dark-100">No assets match.</p>
-    ) : matched.length > TOP_N ? (
-      <div className="flex justify-center pt-3">
-        <button
-          type="button"
-          onClick={() => setShowAll(v => !v)}
-          className="h-10 rounded-lg border border-steel-800 bg-steel-850 px-4 text-sm font-medium hover:border-steel-600"
-        >
-          {showAll ? `Show top ${TOP_N}` : `Show all ${matched.length}`}
-        </button>
-      </div>
-    ) : null;
-
-  return { rows, controls, footer };
 };
 
 // Diverging drift colours: blue under target, orange over; the strong shade from the alert bound.

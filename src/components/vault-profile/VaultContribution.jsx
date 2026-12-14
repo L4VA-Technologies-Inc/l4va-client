@@ -55,6 +55,39 @@ const ProgressBubble = ({ value, progress }) => {
   );
 };
 
+/**
+ * Robinhood V13: one expansion can mint at most a set share of the VT supply. "No Max" removes only
+ * the ETH maximum, so this cap can be what really limits the ETH. Shows the VT left and, at a fixed
+ * price, the ETH that still fits (the same numbers the API checks contributions against).
+ */
+const VtCapNote = ({ vault }) => {
+  const capVt = Number(vault.acquireExpansionVtCap) || 0;
+  if (!(capVt > 0)) return null;
+  const leftVt = vault.acquireExpansionVtLeft;
+  const ethLeft = vault.acquireExpansionVtCapEthLeft;
+  const pct = (Number(vault.evmMaxExpansionBps) || 0) / 100;
+  const hasLeft = leftVt !== undefined && leftVt !== null;
+  const full = hasLeft && (Number(ethLeft) || 0) < 0.001;
+  return (
+    <div className={clsx('text-xs mt-2', full ? 'text-yellow-400' : 'text-dark-100')}>
+      <div>
+        Vault token cap: {hasLeft ? `${formatNum(leftVt, 0)} of ` : ''}
+        {formatNum(capVt, 0)} VT {hasLeft ? 'left' : 'max'}
+        {pct > 0 ? ` (one expansion can mint up to ${pct}% of the supply)` : ''}
+      </div>
+      {hasLeft &&
+        (full ? (
+          <div>The vault token cap is reached: no more ETH can be accepted.</div>
+        ) : (
+          <div>
+            At the fixed price it can take about <span className="text-white">{formatNum(ethLeft, 6)} ETH</span> more,
+            counting acquires still in progress.
+          </div>
+        ))}
+    </div>
+  );
+};
+
 const AcquireExpansionProgress = ({ vault, currencySymbol, pickByCurrency, currencyLabel }) => {
   const isEvm = vault?.chainType?.toLowerCase() === 'robinhood';
   // EVM limits are set in ETH; the ADA figure is only derived from it.
@@ -112,6 +145,7 @@ const AcquireExpansionProgress = ({ vault, currencySymbol, pickByCurrency, curre
               max {`${currencySymbol}${fmtAmount(pickByCurrency({ ada: maxAda, usd: maxUsd, eth: maxEth }))}`}
             </span>
           </div>
+          {isEvm && <VtCapNote vault={vault} />}
         </>
       ) : (
         <>
@@ -121,9 +155,19 @@ const AcquireExpansionProgress = ({ vault, currencySymbol, pickByCurrency, curre
               {`${currencySymbol}${fmtRaised(pickByCurrency({ ada: currentAda, usd: currentUsd, eth: currentEth }))}`}
             </span>
           </div>
-          <div className="text-sm text-dark-100 mb-2">
-            No {currencyLabel} limit - contributions accepted until the current phase expires
-          </div>
+          {isEvm && Number(vault.acquireExpansionVtCap) > 0 ? (
+            <>
+              <div className="text-sm text-dark-100">
+                No {currencyLabel} maximum set by the proposal. Contributions are accepted until the phase expires or
+                the vault token cap is reached.
+              </div>
+              <VtCapNote vault={vault} />
+            </>
+          ) : (
+            <div className="text-sm text-dark-100 mb-2">
+              No {currencyLabel} limit - contributions accepted until the current phase expires
+            </div>
+          )}
         </>
       )}
     </div>
