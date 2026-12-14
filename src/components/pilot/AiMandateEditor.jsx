@@ -27,7 +27,7 @@ const Num = ({ label, value, onChange, step = 'any' }) => (
   </label>
 );
 
-const RuleRow = ({ rule, onChange, onRemove }) => {
+const RuleRow = ({ rule, onChange, onRemove, assetName }) => {
   const set = patch => onChange({ ...rule, ...patch });
   return (
     <div className="rounded-lg border border-steel-750 bg-steel-900 p-3">
@@ -54,8 +54,8 @@ const RuleRow = ({ rule, onChange, onRemove }) => {
             <label className="flex flex-col gap-1 text-xs text-dark-100">
               Side
               <select className={input} value={rule.side} onChange={e => set({ side: e.target.value })}>
-                <option value="buy">Buy silver</option>
-                <option value="sell">Sell silver</option>
+                <option value="buy">Buy {assetName}</option>
+                <option value="sell">Sell {assetName}</option>
               </select>
             </label>
             <Num label="Trade % of NAV" value={rule.tradePct} onChange={v => set({ tradePct: v })} />
@@ -82,11 +82,11 @@ const RuleRow = ({ rule, onChange, onRemove }) => {
  * Admin form for a new mandate version. Requests carry the admin service token,
  * which stays in this component's memory only.
  */
-export const AiMandateEditor = ({ mandate, onSave, onRunAi }) => {
+export const AiMandateEditor = ({ mandate, onSave, onRunAi, assetName = 'the asset' }) => {
   const [token, setToken] = useState('');
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState(() => ({
-    objectives: mandate?.objectives ?? 'Hold silver priced by Pyth; keep enough USDCx for redeems.',
+    objectives: mandate?.objectives ?? `Hold ${assetName} priced by Pyth; keep enough USDCx for redeems.`,
     rules: mandate?.rules ?? [],
     limits: { ...(mandate?.limits ?? {}) },
     permittedActions: mandate?.permittedActions ?? ['rebalance', 'pause', 'unpause', 'set_fee'],
@@ -135,6 +135,7 @@ export const AiMandateEditor = ({ mandate, onSave, onRunAi }) => {
       <div className="mt-4 flex flex-col gap-2">
         {draft.rules.map((rule, i) => (
           <RuleRow
+            assetName={assetName}
             key={i}
             rule={rule}
             onChange={r => set({ rules: draft.rules.map((x, j) => (j === i ? r : x)) })}

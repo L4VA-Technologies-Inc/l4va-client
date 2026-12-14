@@ -24,10 +24,18 @@ export const fromBaseUnits = (value, decimals, digits = 2) => {
 
 const errorText = err => err?.response?.data?.message || err?.message || 'Something went wrong';
 
-export const usePilotVault = () =>
+export const usePilotVaults = () =>
   useQuery({
-    queryKey: ['catalyst-pilot', 'vault'],
-    queryFn: async () => (await PilotApiProvider.getVault()).data,
+    queryKey: ['catalyst-pilot', 'vaults'],
+    queryFn: async () => (await PilotApiProvider.listVaults()).data,
+    staleTime: 60000,
+  });
+
+export const usePilotVault = slug =>
+  useQuery({
+    queryKey: ['catalyst-pilot', slug, 'vault'],
+    queryFn: async () => (await PilotApiProvider.getVault(slug)).data,
+    enabled: !!slug,
     refetchInterval: 15000,
     retry: 1,
   });
@@ -40,7 +48,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
  * A tx only counts once it is in a block: it can expire unseen when its short price window
  * passes, and then the user is told nothing was charged and can retry with a fresh price.
  */
-export const usePilotTrade = () => {
+export const usePilotTrade = slug => {
   const wallet = useWallet();
   const queryClient = useQueryClient();
   const [status, setStatus] = useState('idle');
@@ -54,21 +62,33 @@ export const usePilotTrade = () => {
         return null;
       }
       try {
-        setStatus('building');
         setTx(null);
         const address = await wallet.handler.getChangeAddressBech32();
         const build = kind === 'buy' ? PilotApiProvider.buildBuy : PilotApiProvider.buildRedeem;
-        const { data: built } = await build({ address, amount: amount.toString() });
+        // The vault is one treasury UTxO: if another trade lands between build and submit,
+        // the API answers 409 and we rebuild on the new state (one fresh signature, once).
+        let built;
+        let data;
+        for (let attempt = 0; ; attempt++) {
+          setStatus('building');
+          ({ data: built } = await build(slug, { address, amount: amount.toString() }));
 
-        setStatus('signing');
-        const witness = await wallet.handler.signTx(built.txCbor, true);
-        if (!witness) throw new Error('Signing was cancelled');
-        if (Date.now() > built.validToMs - 3000) {
-          throw new Error('The price expired while signing. Nothing was charged, please try again.');
+          setStatus('signing');
+          const witness = await wallet.handler.signTx(built.txCbor, true);
+          if (!witness) throw new Error('Signing was cancelled');
+          if (Date.now() > built.validToMs - 3000) {
+            throw new Error('The price expired while signing. Nothing was charged, please try again.');
+          }
+
+          setStatus('submitting');
+          try {
+            ({ data } = await PilotApiProvider.submit(slug, { txCbor: built.txCbor, witness }));
+            break;
+          } catch (err) {
+            if (err?.response?.status !== 409 || attempt >= 1) throw err;
+            toast('Another trade just went through. Please sign the refreshed transaction.');
+          }
         }
-
-        setStatus('submitting');
-        const { data } = await PilotApiProvider.submit({ txCbor: built.txCbor, witness });
         const current = { kind, amount, txHash: data.txHash, validToMs: built.validToMs, state: 'pending' };
         setTx(current);
 
@@ -85,7 +105,7 @@ export const usePilotTrade = () => {
           setTx({ ...current, state });
           if (state === 'confirmed') {
             toast.success(kind === 'buy' ? 'Purchase confirmed' : 'Redeem confirmed');
-            queryClient.invalidateQueries({ queryKey: ['catalyst-pilot', 'vault'] });
+            queryClient.invalidateQueries({ queryKey: ['catalyst-pilot', slug, 'vault'] });
           } else {
             toast.error('The transaction expired before it reached a block. Nothing was charged.');
           }
@@ -98,7 +118,7 @@ export const usePilotTrade = () => {
         setStatus('idle');
       }
     },
-    [wallet, queryClient]
+    [wallet, queryClient, slug]
   );
 
   return {

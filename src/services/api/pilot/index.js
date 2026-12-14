@@ -1,11 +1,18 @@
 import { axiosInstance } from '@/services/api';
 
 const BASE = '/api/v1/catalyst-pilot';
+const V = slug => `${BASE}/vaults/${encodeURIComponent(slug)}`;
 
 /** Catalyst pilot liquid vault (Pyth Pro + USDCx on Cardano). */
 export class PilotApiProvider {
-  static getVault() {
-    return axiosInstance.get(`${BASE}/vault`);
+  /** Listed vaults of the factory (registry entries, no chain data). */
+  static listVaults() {
+    return axiosInstance.get(`${BASE}/vaults`);
+  }
+
+  /** One vault: registry entry + treasury, NAV, VT price. */
+  static getVault(slug) {
+    return axiosInstance.get(`${V(slug)}`);
   }
 
   static getPrices() {
@@ -13,58 +20,58 @@ export class PilotApiProvider {
   }
 
   /** amount: USDCx base units (6 decimals) as a string. */
-  static buildBuy({ address, amount }) {
-    return axiosInstance.post(`${BASE}/vault/buy`, { address, amount });
+  static buildBuy(slug, { address, amount }) {
+    return axiosInstance.post(`${V(slug)}/buy`, { address, amount });
   }
 
   /** amount: VT base units as a string. */
-  static buildRedeem({ address, amount }) {
-    return axiosInstance.post(`${BASE}/vault/redeem`, { address, amount });
+  static buildRedeem(slug, { address, amount }) {
+    return axiosInstance.post(`${V(slug)}/redeem`, { address, amount });
   }
 
   /** Mandate in force (objectives, rules, limits, permitted actions) or null. */
-  static getMandate() {
-    return axiosInstance.get(`${BASE}/mandate`);
+  static getMandate(slug) {
+    return axiosInstance.get(`${V(slug)}/mandate`);
   }
 
-  static getMandateVersions() {
-    return axiosInstance.get(`${BASE}/mandate/versions`);
+  static getMandateVersions(slug) {
+    return axiosInstance.get(`${V(slug)}/mandate/versions`);
   }
 
   /** Admin only: `token` is the admin service token, kept in memory by the caller. */
-  static saveMandate(body, token) {
-    return axiosInstance.put(`${BASE}/mandate`, body, { headers: { Authorization: `Bearer ${token}` } });
+  static saveMandate(slug, body, token) {
+    return axiosInstance.put(`${V(slug)}/mandate`, body, { headers: { Authorization: `Bearer ${token}` } });
   }
 
   /** Admin only: run the AI against the mandate now. */
-  static runAi(token) {
-    return axiosInstance.post(`${BASE}/proposals/ai`, {}, { headers: { Authorization: `Bearer ${token}` } });
+  static runAi(slug, token) {
+    return axiosInstance.post(`${V(slug)}/proposals/ai`, {}, { headers: { Authorization: `Bearer ${token}` } });
   }
 
   /** AI decision log: what it saw, answered and why. */
-  static getDecisions(limit = 20) {
-    return axiosInstance.get(`${BASE}/decisions`, { params: { limit } });
+  static getDecisions(slug, limit = 20) {
+    return axiosInstance.get(`${V(slug)}/decisions`, { params: { limit } });
   }
 
-  /** Stored XAG/USD samples: [{ t, price, session }]. */
-  static getPriceHistory(hours = 168) {
-    return axiosInstance.get(`${BASE}/prices/history`, { params: { hours } });
+  /** Stored samples of the vault asset's feed: [{ t, price, session }]. */
+  static getPriceHistory(slug, hours = 168) {
+    return axiosInstance.get(`${V(slug)}/prices/history`, { params: { hours } });
   }
 
-  static getProposals() {
-    return axiosInstance.get(`${BASE}/proposals`);
+  static getProposals(slug) {
+    return axiosInstance.get(`${V(slug)}/proposals`);
   }
 
-  static vote(id, support) {
-    return axiosInstance.post(`${BASE}/proposals/${id}/vote`, { support });
+  static vote(slug, id, support) {
+    return axiosInstance.post(`${V(slug)}/proposals/${id}/vote`, { support });
   }
 
   /** status: confirmed | pending | expired (expired = never landed, safe to retry). */
   static txStatus(hash, validToMs) {
-    return axiosInstance.get(`${BASE}/vault/tx/${hash}`, { params: { validTo: validToMs } });
+    return axiosInstance.get(`${BASE}/tx/${hash}`, { params: { validTo: validToMs } });
   }
 
-  static submit({ txCbor, witness }) {
-    return axiosInstance.post(`${BASE}/vault/submit`, { txCbor, witness });
+  static submit(slug, { txCbor, witness }) {
+    return axiosInstance.post(`${V(slug)}/submit`, { txCbor, witness });
   }
 }

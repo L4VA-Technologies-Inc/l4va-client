@@ -1,4 +1,4 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { Link, createFileRoute } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 
@@ -13,7 +13,7 @@ import {
   usePilotVault,
 } from '@/hooks/usePilotVault';
 
-// Catalyst pilot: silver-backed liquid vault priced on chain by Pyth Pro, settled in USDCx.
+// Catalyst pilot: one vault of the factory (single RWA + USDCx), priced on chain by Pyth Pro.
 // Unlisted while in testing: reachable only by URL.
 
 const ZERO = BigInt(0);
@@ -87,8 +87,9 @@ const TradeForm = ({ kind, vault, onSubmit, busy, disabled }) => {
 };
 
 function PilotVaultPage() {
-  const { data: vault, isLoading, error } = usePilotVault();
-  const { status, tx, buy, redeem, retry } = usePilotTrade();
+  const { vault: slug } = Route.useParams();
+  const { data: vault, isLoading, error } = usePilotVault(slug);
+  const { status, tx, buy, redeem, retry } = usePilotTrade(slug);
 
   if (isLoading) {
     return (
@@ -103,6 +104,7 @@ function PilotVaultPage() {
   const closed = !!vault && (!session || session === 'closed');
   const pausedUntil = Number(vault?.state?.pausedUntil ?? 0);
   const paused = pausedUntil > Date.now();
+  const retired = vault?.status === 'retired';
   const unavailable = !vault || paused || closed;
   const busy = status !== 'idle';
   // Clear the form only once the tx is in a block.
@@ -113,23 +115,30 @@ function PilotVaultPage() {
   return (
     <div className="container mx-auto max-w-5xl px-4 py-10">
       <div className="mb-8">
-        <div className="text-xs uppercase tracking-wide text-orange-500">Catalyst pilot</div>
-        <h1 className="mt-1 text-3xl font-bold text-white">Silver liquid vault</h1>
+        <Link to="/pilot" className="text-xs uppercase tracking-wide text-orange-500 hover:underline">
+          ← Catalyst pilot vaults
+        </Link>
+        <h1 className="mt-1 text-3xl font-bold text-white">{vault?.name ?? 'Vault'}</h1>
         <p className="mt-2 max-w-2xl text-dark-100">
-          Buy or redeem vault tokens with USDCx at the vault&apos;s net asset value. The silver price is read on chain
-          from Pyth Pro in the same transaction.
+          Buy or redeem vault tokens with USDCx at the vault&apos;s net asset value. The {vault?.assetLabel ?? 'asset'}{' '}
+          price is read on chain from Pyth Pro in the same transaction.
         </p>
       </div>
 
       {error || !vault ? (
         <div className="rounded-xl border border-steel-750 bg-steel-850 p-6 text-dark-100">
-          The pilot vault is not available right now. {error?.response?.data?.message ?? ''}
+          This vault is not available right now. {error?.response?.data?.message ?? ''}
         </div>
       ) : (
         <>
+          {retired && (
+            <div className="mb-6 rounded-xl border border-steel-750 bg-steel-850 p-4 text-sm text-dark-100">
+              This vault is retired: buying is closed, redeeming stays open.
+            </div>
+          )}
           {closed && (
             <div className="mb-6 rounded-xl border border-yellow-600/40 bg-yellow-600/10 p-4 text-sm text-yellow-200">
-              The silver market is closed. Buying and redeeming reopen when it trades again.
+              The {vault.assetLabel} market is closed. Buying and redeeming reopen when it trades again.
             </div>
           )}
           {paused && (
@@ -140,11 +149,15 @@ function PilotVaultPage() {
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
             <Stat
-              label="Silver (XAG/USD)"
-              value={usd(vault.xagUsd)}
+              label={`${vault.assetLabel} / USD`}
+              value={usd(vault.priceUsd)}
               hint={`Powered by Pyth · ${ago(vault.priceTimestampMs)}`}
             />
-            <Stat label="Net asset value" value={usd(vault.navUsd)} hint={`${vault.silverUnits} oz silver + USDCx`} />
+            <Stat
+              label="Net asset value"
+              value={usd(vault.navUsd)}
+              hint={`${vault.rwaUnits} tokens of ${vault.assetLabel} + USDCx`}
+            />
             <Stat
               label="Vault token price"
               value={usd(vault.vtPriceUsd * 10 ** VT_DECIMALS)}
@@ -162,7 +175,7 @@ function PilotVaultPage() {
               kind="buy"
               vault={vault}
               busy={busy}
-              disabled={unavailable}
+              disabled={unavailable || retired}
               onSubmit={a => buy(a).then(onDone)}
             />
             <TradeForm
@@ -226,6 +239,6 @@ function PilotVaultPage() {
   );
 }
 
-export const Route = createFileRoute('/pilot')({
+export const Route = createFileRoute('/pilot/$vault')({
   component: PilotVaultPage,
 });

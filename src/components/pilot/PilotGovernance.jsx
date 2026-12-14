@@ -23,10 +23,10 @@ const rebalanceEffect = p => {
   const before = (s.stableUsd / s.navUsd) * 100;
   const stableAfter = a.side === 'buy' ? s.stableUsd - a.estimatedUsd : s.stableUsd + a.estimatedUsd;
   const after = (stableAfter / s.navUsd) * 100;
-  return `USDCx ${before.toFixed(1)}% → ${after.toFixed(1)}% of NAV at ${money(s.assetPrice)}/oz`;
+  return `USDCx ${before.toFixed(1)}% → ${after.toFixed(1)}% of NAV at ${money(s.assetPrice)}`;
 };
 
-const Proposal = ({ p }) => {
+const Proposal = ({ p, slug, assetLabel }) => {
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const open = p.status === 'active' && new Date(p.voting_ends_at).getTime() > Date.now();
@@ -35,9 +35,9 @@ const Proposal = ({ p }) => {
   const vote = async support => {
     setBusy(true);
     try {
-      await PilotApiProvider.vote(p.id, support);
+      await PilotApiProvider.vote(slug, p.id, support);
       toast.success('Vote recorded');
-      await queryClient.invalidateQueries({ queryKey: ['catalyst-pilot', 'proposals'] });
+      await queryClient.invalidateQueries({ queryKey: ['catalyst-pilot', slug, 'proposals'] });
     } catch (err) {
       toast.error(err?.response?.data?.message || 'Vote failed (log in with a wallet that holds vault tokens)');
     } finally {
@@ -48,7 +48,7 @@ const Proposal = ({ p }) => {
   return (
     <div className="rounded-xl border border-steel-750 bg-steel-850 p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="font-semibold text-white">{describeAction(p.action)}</div>
+        <div className="font-semibold text-white">{describeAction(p.action, assetLabel)}</div>
         <span className={`rounded-full px-2 py-0.5 text-xs ${STATUS_STYLE[p.status] ?? ''}`}>{p.status}</span>
       </div>
       {p.trigger?.reason && <div className="mt-2 text-xs text-orange-300">Rule triggered: {p.trigger.reason}</div>}
@@ -100,7 +100,7 @@ const Proposal = ({ p }) => {
 };
 
 /**
- * Pilot vault AI governance: mandate + live rules, silver chart with trades,
+ * Vault AI governance: mandate + live rules, asset price chart with trades,
  * proposals to vote on, AI decision log; admin editor with ?admin=1.
  */
 export const PilotGovernance = ({ vault }) => {
@@ -108,26 +108,26 @@ export const PilotGovernance = ({ vault }) => {
   const isAdmin = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('admin') === '1';
 
   const { data: mandate } = useQuery({
-    queryKey: ['catalyst-pilot', 'mandate'],
-    queryFn: async () => (await PilotApiProvider.getMandate()).data || null,
+    queryKey: ['catalyst-pilot', vault.slug, 'mandate'],
+    queryFn: async () => (await PilotApiProvider.getMandate(vault.slug)).data || null,
   });
   const { data: versions = [] } = useQuery({
-    queryKey: ['catalyst-pilot', 'mandate-versions'],
-    queryFn: async () => (await PilotApiProvider.getMandateVersions()).data,
+    queryKey: ['catalyst-pilot', vault.slug, 'mandate-versions'],
+    queryFn: async () => (await PilotApiProvider.getMandateVersions(vault.slug)).data,
   });
   const { data: proposals = [] } = useQuery({
-    queryKey: ['catalyst-pilot', 'proposals'],
-    queryFn: async () => (await PilotApiProvider.getProposals()).data,
+    queryKey: ['catalyst-pilot', vault.slug, 'proposals'],
+    queryFn: async () => (await PilotApiProvider.getProposals(vault.slug)).data,
     refetchInterval: 30000,
   });
   const { data: decisions = [] } = useQuery({
-    queryKey: ['catalyst-pilot', 'decisions'],
-    queryFn: async () => (await PilotApiProvider.getDecisions(30)).data,
+    queryKey: ['catalyst-pilot', vault.slug, 'decisions'],
+    queryFn: async () => (await PilotApiProvider.getDecisions(vault.slug, 30)).data,
     refetchInterval: 60000,
   });
   const { data: history = [] } = useQuery({
-    queryKey: ['catalyst-pilot', 'price-history'],
-    queryFn: async () => (await PilotApiProvider.getPriceHistory(24 * 30)).data,
+    queryKey: ['catalyst-pilot', vault.slug, 'price-history'],
+    queryFn: async () => (await PilotApiProvider.getPriceHistory(vault.slug, 24 * 30)).data,
     refetchInterval: 300000,
   });
 
@@ -135,7 +135,7 @@ export const PilotGovernance = ({ vault }) => {
     vault && vault.navUsd > 0
       ? {
           stablePct: (Number(vault.usdcxHeld) / 1e6 / vault.navUsd) * 100,
-          price: vault.xagUsd,
+          price: vault.priceUsd,
           history,
         }
       : null;
@@ -146,7 +146,7 @@ export const PilotGovernance = ({ vault }) => {
   const refresh = () =>
     Promise.all(
       ['mandate', 'mandate-versions', 'proposals', 'decisions'].map(k =>
-        queryClient.invalidateQueries({ queryKey: ['catalyst-pilot', k] })
+        queryClient.invalidateQueries({ queryKey: ['catalyst-pilot', vault.slug, k] })
       )
     );
 
@@ -154,13 +154,13 @@ export const PilotGovernance = ({ vault }) => {
     <section className="mt-12">
       <h2 className="text-xl font-semibold text-white">AI strategy and governance</h2>
       <p className="mt-1 text-sm text-dark-100">
-        The AI watches the silver price from Pyth and proposes actions within the mandate. Vault token holders vote; a
-        passed trade runs on chain, and the contract checks its price against Pyth.
+        The AI watches the {vault.assetLabel} price from Pyth and proposes actions within the mandate. Vault token
+        holders vote; a passed trade runs on chain, and the contract checks its price against Pyth.
       </p>
       <AiStrategyCard mandate={mandate} versions={versions} live={live} />
 
       <div className="mt-4">
-        <AiPriceChart history={history} trades={trades} title="Silver (XAG/USD, Pyth), last 30 days" />
+        <AiPriceChart history={history} trades={trades} title={`${vault.assetLabel} (Pyth), last 30 days`} />
       </div>
 
       <h3 className="mt-6 text-lg font-semibold text-white">Proposals</h3>
@@ -168,7 +168,7 @@ export const PilotGovernance = ({ vault }) => {
         {proposals.length === 0 ? (
           <p className="text-sm text-dark-100">No proposals yet.</p>
         ) : (
-          proposals.map(p => <Proposal key={p.id} p={p} />)
+          proposals.map(p => <Proposal key={p.id} p={p} slug={vault.slug} assetLabel={vault.assetLabel} />)
         )}
       </div>
 
@@ -176,15 +176,16 @@ export const PilotGovernance = ({ vault }) => {
 
       {isAdmin && (
         <AiMandateEditor
+          assetName={vault.assetLabel}
           key={mandate?.version ?? 0}
           mandate={mandate}
           onSave={async (draft, token) => {
-            const res = await PilotApiProvider.saveMandate(draft, token);
+            const res = await PilotApiProvider.saveMandate(vault.slug, draft, token);
             await refresh();
             return res;
           }}
           onRunAi={async token => {
-            const res = await PilotApiProvider.runAi(token);
+            const res = await PilotApiProvider.runAi(vault.slug, token);
             await refresh();
             return res;
           }}
