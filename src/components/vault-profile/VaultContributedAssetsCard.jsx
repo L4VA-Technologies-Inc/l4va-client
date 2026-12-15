@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { substringAddress, formatAdaPrice, formatNum } from '@/utils/core.utils.js';
 import { TokenImage } from '@/components/shared/TokenImage.jsx';
 
-const AssetCard = ({ asset, isExpanded, onClick, currencySymbol, isAda, isRobinhoodVault }) => {
+const AssetCard = ({ asset, isExpanded, onClick, currencySymbol, isAda, isRobinhoodVault, canOffer, onMakeOffer }) => {
   const policyLabel = isRobinhoodVault ? 'Contract' : 'Policy ID';
 
   const handleCopy = (e, text, message) => {
@@ -114,6 +114,21 @@ const AssetCard = ({ asset, isExpanded, onClick, currencySymbol, isAda, isRobinh
               </div>
             )}
 
+            {canOffer?.(asset) && (
+              <div className="col-span-2">
+                <button
+                  type="button"
+                  className="w-full rounded-lg border border-orange-500 px-3 py-2 text-sm text-white"
+                  onClick={e => {
+                    e.stopPropagation();
+                    onMakeOffer?.(asset);
+                  }}
+                >
+                  Make offer
+                </button>
+              </div>
+            )}
+
             <div>
               <p className="font-medium text-gray-300">Updated At:</p>
               <p>{new Date(asset.updatedAt).toLocaleDateString()}</p>
@@ -132,7 +147,14 @@ const AssetCard = ({ asset, isExpanded, onClick, currencySymbol, isAda, isRobinh
   );
 };
 
-export const VaultContributedAssetsCard = ({ assets, currencySymbol, isAda, isRobinhoodVault = false }) => {
+export const VaultContributedAssetsCard = ({
+  assets,
+  currencySymbol,
+  isAda,
+  isRobinhoodVault = false,
+  canOffer,
+  onMakeOffer,
+}) => {
   const [expandedAsset, setExpandedAsset] = useState(null);
 
   return (
@@ -146,6 +168,8 @@ export const VaultContributedAssetsCard = ({ assets, currencySymbol, isAda, isRo
           currencySymbol={currencySymbol}
           isAda={isAda}
           isRobinhoodVault={isRobinhoodVault}
+          canOffer={canOffer}
+          onMakeOffer={onMakeOffer}
         />
       ))}
     </div>
