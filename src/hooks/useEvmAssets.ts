@@ -6,6 +6,7 @@ import { readContracts } from 'wagmi/actions';
 
 import { fetchTokenMetadata, fetchWalletTokens, searchTokens, type BlockscoutWalletToken } from '@/lib/evm/blockscout';
 import type { GroupedPolicy } from '@/hooks/useAssets';
+import { VaultsApiProvider } from '@/services/api/vaults';
 import { robinhoodChain, wagmiConfig } from '@/lib/evm/wagmi.config';
 
 /**
@@ -121,6 +122,31 @@ export const useEvmAssets = () => {
     staleTime: 1000 * 60 * 5,
   });
 
+  // Collections verified in our own list (token_verifications): NFT collections
+  // are rarely admin-verified on Blockscout, so this list overrides it.
+  const { data: ourVerified } = useQuery({
+    queryKey: ['evm-verified-collections'],
+    queryFn: async (): Promise<{ policyId: string; collectionName: string | null }[]> => {
+      try {
+        return (await VaultsApiProvider.getEvmVerifiedCollections()) ?? [];
+      } catch {
+        return [];
+      }
+    },
+    enabled: isConnected,
+    staleTime: 1000 * 60 * 5,
+  });
+
+  const ourVerifiedSet = useMemo(() => new Set((ourVerified || []).map(c => c.policyId.toLowerCase())), [ourVerified]);
+
+  const withOurVerification = useCallback(
+    (policy: GroupedPolicy): GroupedPolicy =>
+      !policy.isVerified && ourVerifiedSet.has(policy.policyId.toLowerCase())
+        ? { ...policy, isVerified: true, verificationPlatform: 'manual' as GroupedPolicy['verificationPlatform'] }
+        : policy,
+    [ourVerifiedSet]
+  );
+
   const heldPolicies = useMemo<GroupedPolicy[]>(() => {
     if (!tokens) return [];
 
@@ -129,11 +155,11 @@ export const useEvmAssets = () => {
     tokens.forEach(token => {
       const policyId = token.address.toLowerCase();
       if (!byAddress.has(policyId)) {
-        byAddress.set(policyId, toGroupedPolicy(token, heldTokenCount(token)));
+        byAddress.set(policyId, withOurVerification(toGroupedPolicy(token, heldTokenCount(token))));
       }
     });
     return Array.from(byAddress.values());
-  }, [tokens]);
+  }, [tokens, withOurVerification]);
 
   // Browse list: held tokens (with real balances) plus chain-wide tokens the
   // wallet doesn't hold (count 0, still selectable for the whitelist).
@@ -142,8 +168,23 @@ export const useEvmAssets = () => {
     (chainTokens || []).forEach(token => {
       upsertPolicy(byAddress, toGroupedPolicy(token, 0));
     });
+    (ourVerified || []).forEach(c => {
+      const policyId = c.policyId.toLowerCase();
+      const label = c.collectionName || '';
+      upsertPolicy(byAddress, {
+        policyId,
+        name: label,
+        assetName: label,
+        count: 0,
+        collectionName: c.collectionName,
+        isVerified: true,
+        verificationPlatform: 'manual' as GroupedPolicy['verificationPlatform'],
+        isLpToken: false,
+        imageUrl: null,
+      });
+    });
     return Array.from(byAddress.values());
-  }, [heldPolicies, chainTokens]);
+  }, [heldPolicies, chainTokens, ourVerified]);
 
   const searchPolicies = useCallback(
     async (query: string): Promise<GroupedPolicy[]> => {
@@ -162,7 +203,7 @@ export const useEvmAssets = () => {
       try {
         const remoteMatches = await searchTokens(query);
         remoteMatches.forEach(token => {
-          upsertPolicy(byAddress, toGroupedPolicy(token, 0));
+          upsertPolicy(byAddress, withOurVerification(toGroupedPolicy(token, 0)));
         });
       } catch (error) {
         console.error('Error searching chain-wide tokens:', error);
@@ -170,7 +211,7 @@ export const useEvmAssets = () => {
 
       return Array.from(byAddress.values());
     },
-    [browsePolicies]
+    [browsePolicies, withOurVerification]
   );
 
   // Unknown contract addresses (pasted manually) resolve to their real
@@ -184,7 +225,7 @@ export const useEvmAssets = () => {
           if (match) return match;
 
           const metadata = await fetchTokenMetadata(id);
-          if (metadata?.symbol || metadata?.name) return toGroupedPolicy(metadata, 0);
+          if (metadata?.symbol || metadata?.name) return withOurVerification(toGroupedPolicy(metadata, 0));
 
           const onChain = await readErc20Metadata(id);
           const label = onChain ? onChain.symbol || onChain.name : '';
@@ -194,14 +235,14 @@ export const useEvmAssets = () => {
             assetName: label,
             count: 1,
             collectionName: onChain ? onChain.name || onChain.symbol : null,
-            isVerified: false,
+            isVerified: ourVerifiedSet.has(id.toLowerCase()),
             verificationPlatform: null,
             isLpToken: false,
             imageUrl: null,
           };
         })
       ),
-    [browsePolicies]
+    [browsePolicies, withOurVerification, ourVerifiedSet]
   );
 
   if (!isConnected) {
