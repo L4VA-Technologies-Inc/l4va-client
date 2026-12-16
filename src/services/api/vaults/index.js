@@ -118,6 +118,11 @@ export class VaultsApiProvider {
     return response;
   }
 
+  static async getEvmVerifiedCollections() {
+    const response = await axiosInstance.get(VaultsConfigProvider.getEvmVerifiedCollections());
+    return response.data;
+  }
+
   static async getAssetsWhitelist({ myVaults = false, page = 1, limit = 10, search = '', chainType = '' } = {}) {
     return await axiosInstance.get(VaultsConfigProvider.getAssetsWhitelist(), {
       params: { myVaults, page, limit, search, ...(chainType ? { chainType } : {}) },
