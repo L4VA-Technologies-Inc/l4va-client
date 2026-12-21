@@ -3,7 +3,14 @@
 export const money = n =>
   Number(n).toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
 
-export const describeAction = (action, assetLabel = 'silver') => {
+/** Vault asset amount for display: ADA vaults count lovelace, token vaults whole token units. */
+export const assetAmount = (units, assetLabel, holdsAda = false) => {
+  const n = Number(units);
+  if (holdsAda) return `${(n / 1e6).toLocaleString('en-US', { maximumFractionDigits: 6 })} ADA`;
+  return `${n} ${assetLabel} unit${n === 1 ? '' : 's'}`;
+};
+
+export const describeAction = (action, assetLabel = 'silver', holdsAda = false) => {
   switch (action?.type) {
     case 'pause':
       return `Pause buying, redeeming and trading for ${action.hours ?? 72} h`;
@@ -18,8 +25,7 @@ export const describeAction = (action, assetLabel = 'silver') => {
       return `Change the mandate: ${(m.rules ?? []).length} rule(s), ${mode}`;
     }
     case 'rebalance': {
-      const units = Number(action.units);
-      const what = `${units} ${assetLabel} unit${units === 1 ? '' : 's'}`;
+      const what = assetAmount(action.units, assetLabel, holdsAda);
       const est = action.estimatedUsd ? ` (~${money(action.estimatedUsd)})` : '';
       return action.side === 'buy' ? `Buy ${what}${est} with USDCx` : `Sell ${what}${est} for USDCx`;
     }

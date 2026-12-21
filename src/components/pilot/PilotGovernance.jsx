@@ -26,7 +26,7 @@ const rebalanceEffect = p => {
   return `USDCx ${before.toFixed(1)}% → ${after.toFixed(1)}% of NAV at ${money(s.assetPrice)}`;
 };
 
-const Proposal = ({ p, slug, assetLabel }) => {
+const Proposal = ({ p, slug, assetLabel, holdsAda }) => {
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const open = p.status === 'active' && new Date(p.voting_ends_at).getTime() > Date.now();
@@ -49,7 +49,7 @@ const Proposal = ({ p, slug, assetLabel }) => {
   return (
     <div className="rounded-xl border border-steel-750 bg-steel-850 p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="font-semibold text-white">{describeAction(p.action, assetLabel)}</div>
+        <div className="font-semibold text-white">{describeAction(p.action, assetLabel, holdsAda)}</div>
         <span className={`rounded-full px-2 py-0.5 text-xs ${STATUS_STYLE[p.status] ?? ''}`}>{p.status}</span>
       </div>
       {p.trigger?.reason && <div className="mt-2 text-xs text-orange-300">Rule triggered: {p.trigger.reason}</div>}
@@ -175,7 +175,9 @@ export const PilotGovernance = ({ vault }) => {
         {proposals.length === 0 ? (
           <p className="text-sm text-dark-100">No proposals yet.</p>
         ) : (
-          proposals.map(p => <Proposal key={p.id} p={p} slug={vault.slug} assetLabel={vault.assetLabel} />)
+          proposals.map(p => (
+            <Proposal key={p.id} p={p} slug={vault.slug} assetLabel={vault.assetLabel} holdsAda={vault.holdsAda} />
+          ))
         )}
       </div>
 

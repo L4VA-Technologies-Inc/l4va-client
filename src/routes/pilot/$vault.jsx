@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 
 import { PilotGovernance } from '@/components/pilot/PilotGovernance';
+import { assetAmount } from '@/components/pilot/aiGovernanceFormat';
 import { Spinner } from '@/components/Spinner';
 import {
   USDCX_DECIMALS,
@@ -156,7 +157,11 @@ function PilotVaultPage() {
             <Stat
               label="Net asset value"
               value={usd(vault.navUsd)}
-              hint={`${vault.rwaUnits} tokens of ${vault.assetLabel} + USDCx`}
+              hint={
+                vault.holdsAda
+                  ? `${assetAmount(vault.rwaUnits, vault.assetLabel, true)} + USDCx`
+                  : `${vault.rwaUnits} tokens of ${vault.assetLabel} + USDCx`
+              }
             />
             <Stat
               label="Vault token price"

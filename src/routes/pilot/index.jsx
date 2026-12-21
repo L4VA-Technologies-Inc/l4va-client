@@ -3,12 +3,13 @@ import { Link, createFileRoute } from '@tanstack/react-router';
 import { Spinner } from '@/components/Spinner';
 import { usePilotVaults } from '@/hooks/usePilotVault';
 
-// Catalyst pilot: vaults created by the Cardano vault factory (one RWA + USDCx each).
+// Catalyst pilot: vaults created by the Cardano vault factory (one asset + USDCx each: an RWA token or ADA).
 // Unlisted while in testing: reachable only by URL.
 
 const STRATEGY = {
   rotation: 'Rotation',
   macro_rotation: 'Macro rotation',
+  risk_rotation: 'Risk rotation (BTC, S&P 500, gold)',
 };
 
 function PilotVaultList() {
