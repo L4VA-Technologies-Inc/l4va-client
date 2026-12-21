@@ -10,7 +10,7 @@ export const assetAmount = (units, assetLabel, holdsAda = false) => {
   return `${n} ${assetLabel} unit${n === 1 ? '' : 's'}`;
 };
 
-export const describeAction = (action, assetLabel = 'silver', holdsAda = false) => {
+export const describeAction = (action, assetLabel = 'silver', holdsAda = false, assets = null) => {
   switch (action?.type) {
     case 'pause':
       return `Pause buying, redeeming and trading for ${action.hours ?? 72} h`;
@@ -25,7 +25,11 @@ export const describeAction = (action, assetLabel = 'silver', holdsAda = false) 
       return `Change the mandate: ${(m.rules ?? []).length} rule(s), ${mode}`;
     }
     case 'rebalance': {
-      const what = assetAmount(action.units, assetLabel, holdsAda);
+      // Basket vaults: the trade names its asset (units in its base units; ADA in lovelace).
+      const basketAsset = action.assetKey && assets?.find(a => a.id === action.assetKey);
+      const what = basketAsset
+        ? assetAmount(action.units, basketAsset.label, action.assetKey === 'ada')
+        : assetAmount(action.units, assetLabel, holdsAda);
       const est = action.estimatedUsd ? ` (~${money(action.estimatedUsd)})` : '';
       return action.side === 'buy' ? `Buy ${what}${est} with USDCx` : `Sell ${what}${est} for USDCx`;
     }

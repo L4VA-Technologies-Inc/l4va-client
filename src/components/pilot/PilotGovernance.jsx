@@ -26,7 +26,7 @@ const rebalanceEffect = p => {
   return `USDCx ${before.toFixed(1)}% → ${after.toFixed(1)}% of NAV at ${money(s.assetPrice)}`;
 };
 
-const Proposal = ({ p, slug, assetLabel, holdsAda }) => {
+const Proposal = ({ p, slug, assetLabel, holdsAda, assets }) => {
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const open = p.status === 'active' && new Date(p.voting_ends_at).getTime() > Date.now();
@@ -49,7 +49,7 @@ const Proposal = ({ p, slug, assetLabel, holdsAda }) => {
   return (
     <div className="rounded-xl border border-steel-750 bg-steel-850 p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="font-semibold text-white">{describeAction(p.action, assetLabel, holdsAda)}</div>
+        <div className="font-semibold text-white">{describeAction(p.action, assetLabel, holdsAda, assets)}</div>
         <span className={`rounded-full px-2 py-0.5 text-xs ${STATUS_STYLE[p.status] ?? ''}`}>{p.status}</span>
       </div>
       {p.trigger?.reason && <div className="mt-2 text-xs text-orange-300">Rule triggered: {p.trigger.reason}</div>}
@@ -161,13 +161,19 @@ export const PilotGovernance = ({ vault }) => {
     <section className="mt-12">
       <h2 className="text-xl font-semibold text-white">AI strategy and governance</h2>
       <p className="mt-1 text-sm text-dark-100">
-        The AI watches the {vault.assetLabel} price from Pyth and proposes actions within the mandate. Vault token
-        holders vote; a passed trade runs on chain, and the contract checks its price against Pyth.
+        {vault.kind === 'basket'
+          ? 'The AI reads Pyth risk signals (BTC, S&P 500, gold), sets a target weight for each basket asset and proposes one trade at a time within the mandate.'
+          : `The AI watches the ${vault.assetLabel} price from Pyth and proposes actions within the mandate.`}{' '}
+        Vault token holders vote; a passed trade runs on chain, and the contract checks its price against Pyth.
       </p>
       <AiStrategyCard mandate={mandate} versions={versions} live={live} />
 
       <div className="mt-4">
-        <AiPriceChart history={history} trades={trades} title={`${vault.assetLabel} (Pyth), last 30 days`} />
+        <AiPriceChart
+          history={history}
+          trades={trades}
+          title={`${vault.kind === 'basket' ? vault.assets[0].label : vault.assetLabel} (Pyth), last 30 days`}
+        />
       </div>
 
       <h3 className="mt-6 text-lg font-semibold text-white">Proposals</h3>
@@ -176,7 +182,14 @@ export const PilotGovernance = ({ vault }) => {
           <p className="text-sm text-dark-100">No proposals yet.</p>
         ) : (
           proposals.map(p => (
-            <Proposal key={p.id} p={p} slug={vault.slug} assetLabel={vault.assetLabel} holdsAda={vault.holdsAda} />
+            <Proposal
+              key={p.id}
+              p={p}
+              slug={vault.slug}
+              assetLabel={vault.assetLabel}
+              holdsAda={vault.holdsAda}
+              assets={vault.kind === 'basket' ? vault.assets : null}
+            />
           ))
         )}
       </div>

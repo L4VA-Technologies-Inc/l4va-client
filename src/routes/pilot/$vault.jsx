@@ -2,6 +2,7 @@ import { Link, createFileRoute } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 
+import { BasketComposition } from '@/components/pilot/BasketComposition';
 import { PilotGovernance } from '@/components/pilot/PilotGovernance';
 import { assetAmount } from '@/components/pilot/aiGovernanceFormat';
 import { Spinner } from '@/components/Spinner';
@@ -14,7 +15,7 @@ import {
   usePilotVault,
 } from '@/hooks/usePilotVault';
 
-// Catalyst pilot: one vault of the factory (single RWA + USDCx), priced on chain by Pyth Pro.
+// Catalyst pilot: one vault of the factory (one asset or a basket + USDCx), priced on chain by Pyth Pro.
 // Unlisted while in testing: reachable only by URL.
 
 const ZERO = BigInt(0);
@@ -100,9 +101,10 @@ function PilotVaultPage() {
     );
   }
 
-  // Missing session = unknown: the contract refuses it too.
+  const isBasket = vault?.kind === 'basket';
+  // Missing session = unknown: the contract refuses it too. Baskets: the API checks every asset.
   const session = (vault?.marketSession ?? '').toLowerCase();
-  const closed = !!vault && (!session || session === 'closed');
+  const closed = !!vault && (isBasket ? !vault.marketOpen : !session || session === 'closed');
   const pausedUntil = Number(vault?.state?.pausedUntil ?? 0);
   const paused = pausedUntil > Date.now();
   const retired = vault?.status === 'retired';
@@ -121,8 +123,10 @@ function PilotVaultPage() {
         </Link>
         <h1 className="mt-1 text-3xl font-bold text-white">{vault?.name ?? 'Vault'}</h1>
         <p className="mt-2 max-w-2xl text-dark-100">
-          Buy or redeem vault tokens with USDCx at the vault&apos;s net asset value. The {vault?.assetLabel ?? 'asset'}{' '}
-          price is read on chain from Pyth Pro in the same transaction.
+          Buy or redeem vault tokens with USDCx at the vault&apos;s net asset value.{' '}
+          {isBasket
+            ? `The vault holds a basket (${vault.assets.map(a => a.label).join(', ')}) and USDCx; every asset price is read on chain from Pyth Pro in the same transaction.`
+            : `The ${vault?.assetLabel ?? 'asset'} price is read on chain from Pyth Pro in the same transaction.`}
         </p>
       </div>
 
@@ -139,7 +143,12 @@ function PilotVaultPage() {
           )}
           {closed && (
             <div className="mb-6 rounded-xl border border-yellow-600/40 bg-yellow-600/10 p-4 text-sm text-yellow-200">
-              The {vault.assetLabel} market is closed. Buying and redeeming reopen when it trades again.
+              {isBasket
+                ? `The market of a basket asset (${vault.assets
+                    .filter(a => a.marketSession && a.marketSession.toLowerCase() !== 'regular')
+                    .map(a => a.label)
+                    .join(', ')}) is closed. Buying and redeeming reopen when it trades again.`
+                : `The ${vault.assetLabel} market is closed. Buying and redeeming reopen when it trades again.`}
             </div>
           )}
           {paused && (
@@ -149,18 +158,28 @@ function PilotVaultPage() {
           )}
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
-            <Stat
-              label={`${vault.assetLabel} / USD`}
-              value={usd(vault.priceUsd)}
-              hint={`Powered by Pyth · ${ago(vault.priceTimestampMs)}`}
-            />
+            {isBasket ? (
+              <Stat
+                label="Basket"
+                value={`${vault.assets.length} assets`}
+                hint={`Powered by Pyth · ${ago(vault.priceTimestampMs)}`}
+              />
+            ) : (
+              <Stat
+                label={`${vault.assetLabel} / USD`}
+                value={usd(vault.priceUsd)}
+                hint={`Powered by Pyth · ${ago(vault.priceTimestampMs)}`}
+              />
+            )}
             <Stat
               label="Net asset value"
               value={usd(vault.navUsd)}
               hint={
-                vault.holdsAda
-                  ? `${assetAmount(vault.rwaUnits, vault.assetLabel, true)} + USDCx`
-                  : `${vault.rwaUnits} tokens of ${vault.assetLabel} + USDCx`
+                isBasket
+                  ? `${vault.assets.map(a => a.label).join(' + ')} + USDCx`
+                  : vault.holdsAda
+                    ? `${assetAmount(vault.rwaUnits, vault.assetLabel, true)} + USDCx`
+                    : `${vault.rwaUnits} tokens of ${vault.assetLabel} + USDCx`
               }
             />
             <Stat
@@ -174,6 +193,8 @@ function PilotVaultPage() {
               hint="Redeems are paid from this balance"
             />
           </div>
+
+          {isBasket && <BasketComposition vault={vault} />}
 
           <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
             <TradeForm

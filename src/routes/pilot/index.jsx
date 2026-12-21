@@ -10,6 +10,7 @@ const STRATEGY = {
   rotation: 'Rotation',
   macro_rotation: 'Macro rotation',
   risk_rotation: 'Risk rotation (BTC, S&P 500, gold)',
+  basket_regime: 'Basket · AI weights',
 };
 
 function PilotVaultList() {
@@ -52,7 +53,9 @@ function PilotVaultList() {
             <div className="text-xs uppercase tracking-wide text-dark-100">{STRATEGY[v.strategy] ?? v.strategy}</div>
             <div className="mt-1 text-xl font-semibold text-white">{v.name}</div>
             <div className="mt-2 text-sm text-dark-100">
-              {v.assetLabel} + USDCx · priced per {v.feedUnit} by Pyth
+              {v.kind === 'basket'
+                ? `${v.assets.map(a => a.label).join(' + ')} + USDCx · every asset priced by Pyth`
+                : `${v.assetLabel} + USDCx · priced per ${v.feedUnit} by Pyth`}
             </div>
           </Link>
         ))}
