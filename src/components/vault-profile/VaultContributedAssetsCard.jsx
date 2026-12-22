@@ -2,7 +2,7 @@ import { ChevronDown, ChevronUp, Copy } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useState } from 'react';
 
-import { substringAddress, formatAdaPrice, formatNum } from '@/utils/core.utils.js';
+import { formatAssetOrigin, substringAddress, formatAdaPrice, formatNum } from '@/utils/core.utils.js';
 import { TokenImage } from '@/components/shared/TokenImage.jsx';
 
 const AssetCard = ({ asset, isExpanded, onClick, currencySymbol, isAda, isRobinhoodVault, canOffer, onMakeOffer }) => {
@@ -67,7 +67,7 @@ const AssetCard = ({ asset, isExpanded, onClick, currencySymbol, isAda, isRobinh
             </div>
             <div>
               <p className="font-medium text-gray-300">Origin:</p>
-              <p className="capitalize">{asset.originType}</p>
+              <p className="capitalize">{formatAssetOrigin(asset)}</p>
             </div>
             <div>
               <p className="font-medium text-gray-300">Quantity:</p>

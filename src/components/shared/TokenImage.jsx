@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 
 const CARDANO_FALLBACK_SRC = '/assets/icons/ada.svg';
 
+const ETH_SRC = '/assets/icons/eth.svg';
+
 const getAssetImageSrc = asset =>
   asset?.src ||
   asset?.image ||
@@ -10,7 +12,7 @@ const getAssetImageSrc = asset =>
   asset?.metadata?.imageUrl ||
   asset?.tokenImage ||
   asset?.token_image ||
-  '';
+  (String(asset?.type).toLowerCase() === 'eth' ? ETH_SRC : '');
 
 const RobinhoodFallback = ({ alt, className, width, height }) => (
   <div

@@ -5,7 +5,14 @@ import { useQuery } from '@tanstack/react-query';
 
 import { Pagination } from '@/components/shared/Pagination';
 import { useVaultAssets } from '@/services/api/queries';
-import { substringAddress, formatAdaPrice, formatNumber, formatLargeNumber, formatNum } from '@/utils/core.utils';
+import {
+  formatAssetOrigin,
+  substringAddress,
+  formatAdaPrice,
+  formatNumber,
+  formatLargeNumber,
+  formatNum,
+} from '@/utils/core.utils';
 import { VaultContributedAssetsCard } from '@/components/vault-profile/VaultContributedAssetsCard.jsx';
 import { LavaSearchInput } from '@/components/shared/LavaInput.jsx';
 import { LavaSelect, LavaMultiSelect } from '@/components/shared/LavaSelect';
@@ -85,7 +92,25 @@ const VaultContributedAssetsList = ({ vault }) => {
     }));
   }, [vault?.assetsWhitelist]);
 
-  const assets = data?.data?.items || [];
+  const pageItems = useMemo(() => data?.data?.items || [], [data]);
+  // Bought NFTs live in the same table as the vault's other assets (first page only, so they show once).
+  const assets = useMemo(() => {
+    if (!boughtNfts.length || (data?.data?.page ?? 1) !== 1) return pageItems;
+    const bought = boughtNfts.map(n => ({
+      id: `bought-${n.positionId}`,
+      type: 'nft',
+      status: 'locked',
+      originType: 'bought',
+      policyId: n.nftContract,
+      assetId: n.tokenId,
+      name: `#${n.tokenId}`,
+      image: n.image,
+      imageUrl: n.image,
+      quantity: 1,
+      valueUsd: n.costUsd ?? 0,
+    }));
+    return [...bought, ...pageItems];
+  }, [boughtNfts, pageItems, data?.data?.page]);
   const statistics = data?.data?.statistics;
   const pagination = data?.data
     ? {
@@ -256,7 +281,7 @@ const VaultContributedAssetsList = ({ vault }) => {
                         </td>
                         <td className="px-4 py-3 uppercase">{asset.type}</td>
                         <td className="px-4 py-3 capitalize">{asset.status}</td>
-                        <td className="px-4 py-3 capitalize">{asset.originType}</td>
+                        <td className="px-4 py-3 capitalize">{formatAssetOrigin(asset)}</td>
                         <td className="px-4 py-3">{formatNum(asset.quantity, 6)}</td>
                         <td className="px-4 py-3">
                           {currencySymbol}
@@ -361,28 +386,6 @@ const VaultContributedAssetsList = ({ vault }) => {
             </table>
           </div>
         </>
-      )}
-
-      {boughtNfts.length > 0 && (
-        <div className="rounded-2xl border border-steel-750 p-4 flex flex-col gap-3">
-          <p className="text-white font-medium">Bought NFTs</p>
-          {boughtNfts.map(n => (
-            <div key={n.positionId} className="flex items-center justify-between gap-3 text-sm">
-              <span className="text-white break-all">
-                {substringAddress(n.nftContract)} #{n.tokenId}
-              </span>
-              {['locked', 'govern'].includes(vault?.vaultStatus) && (
-                <button
-                  type="button"
-                  className="rounded-lg border border-orange-500 px-3 py-1 text-xs text-white hover:bg-orange-500/20"
-                  onClick={() => setOfferAsset({ policyId: n.nftContract, assetId: n.tokenId, name: null })}
-                >
-                  Make offer
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
       )}
 
       {offerAsset && (

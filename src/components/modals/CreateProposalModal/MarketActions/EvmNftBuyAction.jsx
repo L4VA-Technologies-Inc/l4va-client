@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { parseEther } from 'viem';
 
+import { sanitizeEthInput } from '@/utils/core.utils';
 import { NftBuyFeeBreakdown, useNftTradeFees } from '@/components/shared/NftTradeFees';
 
 /**
@@ -86,7 +87,7 @@ export default function EvmNftBuyAction({ vault, onDataChange, error }) {
           className={input}
           inputMode="decimal"
           value={maxPrice}
-          onChange={e => setMaxPrice(e.target.value.replace(',', '.'))}
+          onChange={e => setMaxPrice(sanitizeEthInput(e.target.value))}
         />
       </label>
       <NftBuyFeeBreakdown

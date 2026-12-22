@@ -47,7 +47,7 @@ export interface AuthorizationDto {
 
 /** One signed contribute* call returned by /blockchain/evm/contribution/prepare. */
 export interface PreparedContributionCall {
-  functionName: 'contributeNative' | 'contributeERC20' | 'contributeERC721' | 'contributeERC1155';
+  functionName: 'contributeNative' | 'contributeERC20' | 'contributeERC721' | 'contributeERC1155' | 'safeTransferFrom';
   authorization: AuthorizationDto;
   signature: Hex;
   value?: string;
@@ -57,6 +57,11 @@ export interface PreparedContributionCall {
     token: Address;
     amountOrTokenId: string;
   } | null;
+  /**
+   * ERC-721 push contribution: send `token.safeTransferFrom(contributor, vault, tokenId, data)`
+   * instead of approve + contributeERC721 (ERC721-C collections block the vault as operator).
+   */
+  push?: { token: Address; tokenId: string; data: Hex } | null;
 }
 
 export const normalizeAuthorization = (auth: AuthorizationDto) => ({
