@@ -50,7 +50,7 @@ export const VAULT_ARCHETYPE_META = {
   [VAULT_ARCHETYPES.AI_LIQUID]: {
     label: 'AI Vault',
     shortLabel: 'AI',
-    description: 'Buy and redeem at NAV with USDCx; an AI proposes trades from Pyth signals, holders can veto',
+    description: 'An AI proposes trades from Pyth signals, holders can veto',
   },
 };
 
