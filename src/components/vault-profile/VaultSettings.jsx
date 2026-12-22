@@ -7,8 +7,8 @@ import { erc20Abi, formatUnits } from 'viem';
 import { Copy } from 'lucide-react';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 
-import { InfoRow } from '@/components/ui/infoRow';
 import { Button } from '@/components/ui/button';
+import { SettingRow, SettingSection } from '@/components/vault-profile/VaultSettingsUi';
 import { TokenImage } from '@/components/shared/TokenImage';
 import { AddTokenToWalletButton } from '@/components/shared/AddTokenToWalletButton';
 import { useCurrency } from '@/hooks/useCurrency';
@@ -32,20 +32,6 @@ const pricingMethodLabel = valuationMethod => {
 // Acquirers paid this much for their share of the supply, so the whole vault is worth acquired / share.
 const impliedValuation = (acquired, tokensForAcquires) =>
   acquired && tokensForAcquires ? parseFloat((acquired / (tokensForAcquires * 0.01)).toFixed(2)) : 0;
-
-// Table-style row: label may wrap, value stays on one line so "4.01 USD" never splits.
-const tableRow = {
-  customClassName: 'gap-3 py-2.5 text-sm',
-  labelClassName: 'min-w-0 flex-1 shrink',
-  valueWrapperClassName: 'flex-none whitespace-nowrap text-right font-medium',
-};
-
-const InfoSection = ({ title, children }) => (
-  <section>
-    <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-dark-100">{title}</h3>
-    <div className="divide-y divide-white/10 rounded-md bg-black/15 px-3">{children}</div>
-  </section>
-);
 
 export const VaultSettings = ({ vault }) => {
   const [showConfirmation, setShowConfirmation] = useState(false);
@@ -271,15 +257,12 @@ export const VaultSettings = ({ vault }) => {
         <div className="bg-steel-750 rounded-lg p-4">
           <h2 className="text-2xl font-bold mb-4">Vault Info</h2>
           <div className="space-y-5">
-            <InfoSection title="Token">
-              <InfoRow {...tableRow} label="Token Name" value={vault.name} />
-              <InfoRow {...tableRow} label="Token Ticker" value={vault.vaultTokenTicker} />
-              {vault.policyId && (
-                <InfoRow {...tableRow} hideLongString copyable label="Token Policy" value={vault.policyId} />
-              )}
+            <SettingSection title="Token">
+              <SettingRow label="Token Name" value={vault.name} />
+              <SettingRow label="Token Ticker" value={vault.vaultTokenTicker} />
+              {vault.policyId && <SettingRow hideLongString copyable label="Token Policy" value={vault.policyId} />}
               {isRobinhoodVault && evmVaultTokenAddress && (
-                <InfoRow
-                  {...tableRow}
+                <SettingRow
                   hideLongString
                   copyable
                   label="Token Contract"
@@ -288,24 +271,18 @@ export const VaultSettings = ({ vault }) => {
                   actions={<AddTokenToWalletButton address={evmVaultTokenAddress} image={vault.vaultImage} />}
                 />
               )}
-              <InfoRow
-                {...tableRow}
+              <SettingRow
                 label={isPreLock ? 'Planned Supply' : 'Total Supply'}
                 symbol={vault.vaultTokenTicker}
                 value={totalSupply}
               />
-            </InfoSection>
+            </SettingSection>
 
-            <InfoSection title="Assets">
+            <SettingSection title="Assets">
               <div className="py-3">{renderAssets(vault.assetsWhitelist)}</div>
-              <InfoRow
-                {...tableRow}
-                label="Expandable whitelist"
-                value={vault.isExpandableAssetWhitelist ? 'Yes' : 'No'}
-              />
+              <SettingRow label="Expandable whitelist" value={vault.isExpandableAssetWhitelist ? 'Yes' : 'No'} />
               {vault.indexConfig && (
-                <InfoRow
-                  {...tableRow}
+                <SettingRow
                   label="Auto-rebalance"
                   value={
                     vault.indexConfig.autoRebalance
@@ -314,13 +291,12 @@ export const VaultSettings = ({ vault }) => {
                   }
                 />
               )}
-            </InfoSection>
+            </SettingSection>
 
-            <InfoSection title="Acquire & valuation">
-              <InfoRow {...tableRow} label="Vault Lock Date & Time" value={vault.lockedAt || '—'} />
-              <InfoRow {...tableRow} label="Tokens For Acquirers" symbol="%" value={vault.tokensForAcquires} />
-              <InfoRow
-                {...tableRow}
+            <SettingSection title="Acquire & valuation">
+              <SettingRow label="Vault Lock Date & Time" value={vault.lockedAt || '—'} />
+              <SettingRow label="Tokens For Acquirers" symbol="%" value={vault.tokensForAcquires} />
+              <SettingRow
                 label="Asset Value @ Lock"
                 symbol={currencySymbol}
                 value={pickByCurrency({
@@ -329,27 +305,25 @@ export const VaultSettings = ({ vault }) => {
                   eth: vault.assetsPrices.totalValueEth,
                 })}
               />
-              <InfoRow {...tableRow} label="Acquire Amount @ Lock" symbol={currencySymbol} value={totalAcquired} />
-              <InfoRow
-                {...tableRow}
+              <SettingRow label="Acquire Amount @ Lock" symbol={currencySymbol} value={totalAcquired} />
+              <SettingRow
                 label="Implied Valuation @ Lock"
                 symbol={currencySymbol}
                 value={impliedValuation(totalAcquired, vault.tokensForAcquires)}
               />
-              <InfoRow {...tableRow} label="Acquire Reserve" symbol="%" value={vault.acquireReserve} />
-              <InfoRow {...tableRow} label="LP Contribution" symbol="%" value={vault.liquidityPoolContribution} />
-            </InfoSection>
+              <SettingRow label="Acquire Reserve" symbol="%" value={vault.acquireReserve} />
+              <SettingRow label="LP Contribution" symbol="%" value={vault.liquidityPoolContribution} />
+            </SettingSection>
 
-            <InfoSection title="Governance">
-              <InfoRow
-                {...tableRow}
+            <SettingSection title="Governance">
+              <SettingRow
                 label="Termination Type"
                 value={vault.terminationType === 'dao' ? 'DAO' : vault.terminationType || '—'}
               />
-              <InfoRow {...tableRow} label="Proposal Creation Threshold" symbol="%" value={vault.creationThreshold} />
-              <InfoRow {...tableRow} label="Vote Quorum Threshold" symbol="%" value={vault.cosigningThreshold} />
-              <InfoRow {...tableRow} label="Proposal Execution Threshold" symbol="%" value={vault.executionThreshold} />
-            </InfoSection>
+              <SettingRow label="Proposal Creation Threshold" symbol="%" value={vault.creationThreshold} />
+              <SettingRow label="Vote Quorum Threshold" symbol="%" value={vault.cosigningThreshold} />
+              <SettingRow label="Proposal Execution Threshold" symbol="%" value={vault.executionThreshold} />
+            </SettingSection>
           </div>
         </div>
         {isOwner && (

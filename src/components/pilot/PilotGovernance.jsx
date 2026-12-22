@@ -8,7 +8,7 @@ import { AiPriceChart } from './AiPriceChart';
 import { AiStrategyCard } from './AiStrategyCard';
 import { STATUS_HINT, STATUS_STYLE, assetInfo, describeAction, money } from './aiGovernanceFormat';
 
-import { useAiRegime } from '@/hooks/usePilotVault';
+import { useAiMandate, useAiRegime } from '@/hooks/usePilotVault';
 import { PilotApiProvider } from '@/services/api/pilot';
 
 const pct = (part, total) => (Number(total) > 0 ? ((Number(part) / Number(total)) * 100).toFixed(1) : '0.0');
@@ -122,10 +122,7 @@ export const PilotGovernance = ({ vault, showProposals = true, className = 'mt-1
   const queryClient = useQueryClient();
   const isAdmin = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('admin') === '1';
 
-  const { data: mandate } = useQuery({
-    queryKey: ['catalyst-pilot', vault.slug, 'mandate'],
-    queryFn: async () => (await PilotApiProvider.getMandate(vault.slug)).data || null,
-  });
+  const { data: mandate } = useAiMandate(vault.slug);
   const { data: regime } = useAiRegime(vault.slug);
   const { data: versions = [] } = useQuery({
     queryKey: ['catalyst-pilot', vault.slug, 'mandate-versions'],

@@ -50,6 +50,14 @@ export const useAiRegime = slug =>
     retry: 1,
   });
 
+/** Mandate in force (rules, limits, voting), or null when none is set. */
+export const useAiMandate = slug =>
+  useQuery({
+    queryKey: ['catalyst-pilot', slug, 'mandate'],
+    queryFn: async () => (await PilotApiProvider.getMandate(slug)).data || null,
+    enabled: !!slug,
+  });
+
 const POLL_MS = 6000;
 
 /** The vault was spent by another tx between build and submit (API 409 or node rejection). */

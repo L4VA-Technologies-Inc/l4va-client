@@ -526,6 +526,7 @@ export const VaultIndexAllocationView = ({
   title = 'Index basket',
   info = 'Values are live swap quotes into ETH, refreshed every minute. Drift is actual minus target, as a share of basket plus cash.',
   cash = { label: 'Cash', name: 'Cash reserve', symbol: 'ETH' },
+  driftInfo = null,
   showTargets = true,
   showSchedule = true,
 }) => {
@@ -646,7 +647,14 @@ export const VaultIndexAllocationView = ({
                 <div className={cn('hidden pb-2 text-xs text-dark-100', ROW_GRID)}>
                   <span>Asset</span>
                   <SortHeader label="Weight" sortKey="weight" sort={sort} setSort={setSort} />
-                  <span className="text-right">{showTargets && 'Drift'}</span>
+                  <span className="flex items-center justify-end gap-1">
+                    {showTargets && 'Drift'}
+                    {showTargets && driftInfo && (
+                      <InfoTip align="right" iconClassName="h-3.5 w-3.5">
+                        {driftInfo}
+                      </InfoTip>
+                    )}
+                  </span>
                   <SortHeader label="Value" sortKey="value" sort={sort} setSort={setSort} />
                 </div>
                 <ul className="divide-y divide-steel-800 border-y border-steel-800">

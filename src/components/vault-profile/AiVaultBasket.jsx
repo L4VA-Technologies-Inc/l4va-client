@@ -1,6 +1,6 @@
 import { VaultIndexAllocationView } from '@/components/vault-profile/VaultIndexAllocation';
 import { assetInfo, gramsHeld, money } from '@/components/pilot/aiGovernanceFormat';
-import { useAiRegime } from '@/hooks/usePilotVault';
+import { useAiMandate, useAiRegime } from '@/hooks/usePilotVault';
 
 // Assets of an AI vault in the same basket view the Robinhood index vaults use. "Target" is what
 // the vault's rules ask for right now; without live signals only the current shares are shown.
@@ -21,6 +21,8 @@ const holdingText = a => {
 
 export const AiVaultBasket = ({ vault }) => {
   const { data: regime } = useAiRegime(vault.slug);
+  const { data: mandate } = useAiMandate(vault.slug);
+  const tolerance = mandate?.rules?.find(r => r.type === 'regime')?.tolerancePct;
 
   if (!vault.assets?.length) {
     return <p className="p-4 text-sm text-dark-100">Live prices are not available right now.</p>;
@@ -54,6 +56,11 @@ export const AiVaultBasket = ({ vault }) => {
       title="Basket"
       info="Prices come from Pyth. The target is what the vault's rules ask for right now; the AI moves toward it one trade at a time."
       cash={{ label: 'USDCx', name: 'USDCx', symbol: 'Cash for redeems' }}
+      driftInfo={
+        tolerance
+          ? `How far an asset is from its target. A trade is due when an asset is more than ${tolerance}% off; USDCx follows from those trades.`
+          : 'How far an asset is from its target.'
+      }
       showTargets={showTargets}
       showSchedule={false}
       config={{
