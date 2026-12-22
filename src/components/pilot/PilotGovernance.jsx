@@ -6,8 +6,9 @@ import { AiDecisionLog } from './AiDecisionLog';
 import { AiMandateEditor } from './AiMandateEditor';
 import { AiPriceChart } from './AiPriceChart';
 import { AiStrategyCard } from './AiStrategyCard';
-import { STATUS_HINT, STATUS_STYLE, describeAction, money } from './aiGovernanceFormat';
+import { STATUS_HINT, STATUS_STYLE, assetInfo, describeAction, money } from './aiGovernanceFormat';
 
+import { useAiRegime } from '@/hooks/usePilotVault';
 import { PilotApiProvider } from '@/services/api/pilot';
 
 const pct = (part, total) => (Number(total) > 0 ? ((Number(part) / Number(total)) * 100).toFixed(1) : '0.0');
@@ -125,6 +126,7 @@ export const PilotGovernance = ({ vault, showProposals = true, className = 'mt-1
     queryKey: ['catalyst-pilot', vault.slug, 'mandate'],
     queryFn: async () => (await PilotApiProvider.getMandate(vault.slug)).data || null,
   });
+  const { data: regime } = useAiRegime(vault.slug);
   const { data: versions = [] } = useQuery({
     queryKey: ['catalyst-pilot', vault.slug, 'mandate-versions'],
     queryFn: async () => (await PilotApiProvider.getMandateVersions(vault.slug)).data,
@@ -155,33 +157,39 @@ export const PilotGovernance = ({ vault, showProposals = true, className = 'mt-1
       : null;
   const trades = proposals
     .filter(p => p.status === 'executed' && p.action?.type === 'rebalance')
+    // Basket vaults chart their first asset, so only its trades belong on the line.
+    .filter(p => vault.kind !== 'basket' || p.action.assetKey === vault.assets[0]?.id)
     .map(p => ({ t: new Date(p.executed_at ?? p.created_at).getTime(), side: p.action.side }));
 
   const refresh = () =>
     Promise.all(
-      ['mandate', 'mandate-versions', 'proposals', 'decisions'].map(k =>
+      ['mandate', 'mandate-versions', 'proposals', 'decisions', 'regime'].map(k =>
         queryClient.invalidateQueries({ queryKey: ['catalyst-pilot', vault.slug, k] })
       )
     );
 
   return (
     <section className={className}>
-      <h2 className="text-xl font-semibold text-white">AI strategy and governance</h2>
+      <h2 className="text-xl font-semibold text-white">AI strategy</h2>
       <p className="mt-1 text-sm text-dark-100">
-        {vault.kind === 'basket'
-          ? 'The AI reads Pyth risk signals (BTC, S&P 500, gold), sets a target weight for each basket asset and proposes one trade at a time within the mandate.'
-          : `The AI watches the ${vault.assetLabel} price from Pyth and proposes actions within the mandate.`}{' '}
-        Vault token holders vote; a passed trade runs on chain, and the contract checks its price against Pyth.
+        The AI adjusts this vault as the market changes.{' '}
+        {mandate?.execution === 'auto' && !(mandate.vetoHours > 0)
+          ? 'Token holders approve its strategy.'
+          : 'Token holders can stop any trade.'}
       </p>
-      <AiStrategyCard mandate={mandate} versions={versions} live={live} />
-
-      <div className="mt-4">
-        <AiPriceChart
-          history={history}
-          trades={trades}
-          title={`${vault.kind === 'basket' ? vault.assets[0].label : vault.assetLabel} (Pyth), last 30 days`}
-        />
-      </div>
+      <AiStrategyCard
+        mandate={mandate}
+        versions={versions}
+        live={live}
+        regime={regime}
+        chart={
+          <AiPriceChart
+            history={history}
+            trades={trades}
+            title={`${vault.kind === 'basket' ? assetInfo(vault.assets[0]).symbol : vault.assetLabel}, last 30 days`}
+          />
+        }
+      />
 
       {showProposals && <h3 className="mt-6 text-lg font-semibold text-white">Proposals</h3>}
       <div className={`mt-3 flex flex-col gap-3 ${showProposals ? '' : 'hidden'}`}>

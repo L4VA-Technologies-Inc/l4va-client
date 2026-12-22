@@ -13,7 +13,7 @@ import { VaultIndexAllocation } from '@/components/vault-profile/VaultIndexAlloc
 import { VaultLiquidityPool } from '@/components/vault-profile/VaultLiquidityPool';
 import { isAiVault, isIndexVault } from '@/components/vaults/index/indexVault.utils';
 import { AiVaultGovernance } from '@/components/vault-profile/AiVaultGovernance';
-import { BasketComposition } from '@/components/pilot/BasketComposition';
+import { AiVaultBasket } from '@/components/vault-profile/AiVaultBasket';
 
 export const VaultTabs = ({ vault, activeTab: propActiveTab, onTabChange }) => {
   const { isAuthenticated } = useAuth();
@@ -23,7 +23,7 @@ export const VaultTabs = ({ vault, activeTab: propActiveTab, onTabChange }) => {
   // no regular settings; on-chain activity comes in phase 2.
   const aiTabContent = isAiVault(vault) && {
     Assets: vault.aiVault ? (
-      <BasketComposition vault={vault.aiVault} />
+      <AiVaultBasket vault={vault.aiVault} />
     ) : (
       <p className="p-4 text-sm text-dark-100">Composition is not available right now.</p>
     ),

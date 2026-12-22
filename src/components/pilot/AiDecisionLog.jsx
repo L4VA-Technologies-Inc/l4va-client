@@ -1,36 +1,39 @@
 import { useState } from 'react';
 
+import { Disclosure } from './Disclosure';
 import { OUTCOME_LABEL } from './aiGovernanceFormat';
 
-/** Every AI run that did something or was asked to: what it decided and why. */
+const SHOWN = 3;
+
+const when = t =>
+  new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+/** Every AI run that did something or was asked to: one line each, the reason on click. */
 export const AiDecisionLog = ({ decisions = [] }) => {
   const [all, setAll] = useState(false);
   if (!decisions.length) return null;
-  const shown = all ? decisions : decisions.slice(0, 5);
+  const shown = all ? decisions : decisions.slice(0, SHOWN);
 
   return (
     <div className="mt-6">
-      <h3 className="text-lg font-semibold text-white">AI decision log</h3>
-      <ul className="mt-3 flex flex-col gap-2">
+      <h3 className="text-lg font-semibold text-white">Recent AI decisions</h3>
+      <div className="mt-3 divide-y divide-steel-750 overflow-hidden rounded-xl border border-steel-750 bg-steel-850">
         {shown.map(d => {
           const fired = d.triggers?.triggers ?? [];
           return (
-            <li key={d.id} className="rounded-lg border border-steel-750 bg-steel-850 px-4 py-3 text-sm text-dark-100">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-white">{OUTCOME_LABEL[d.outcome] ?? d.outcome}</span>
-                <span className="text-xs">
-                  {new Date(d.created_at).toLocaleString()} · mandate v{d.mandate_version} ·{' '}
-                  {d.source === 'manual' ? 'manual run' : 'scheduled'}
-                </span>
-              </div>
-              {fired.length > 0 && <div className="mt-1 text-xs">Triggered: {fired.map(t => t.reason).join('; ')}</div>}
-              <p className="mt-1">{d.reason}</p>
-            </li>
+            <Disclosure key={d.id} label={OUTCOME_LABEL[d.outcome] ?? d.outcome} aside={when(d.created_at)}>
+              <p>{d.reason}</p>
+              {fired.length > 0 && <p className="mt-2 text-xs">Rule: {fired.map(t => t.reason).join('; ')}</p>}
+              <p className="mt-2 text-xs">
+                {d.source === 'manual' ? 'Started by the team' : 'Automatic check'} · strategy version{' '}
+                {d.mandate_version}
+              </p>
+            </Disclosure>
           );
         })}
-      </ul>
-      {decisions.length > 5 && (
-        <button type="button" className="mt-2 text-xs text-orange-300 hover:underline" onClick={() => setAll(v => !v)}>
+      </div>
+      {decisions.length > SHOWN && (
+        <button type="button" className="mt-2 text-xs text-orange-500 hover:underline" onClick={() => setAll(v => !v)}>
           {all ? 'Show fewer' : `Show all ${decisions.length}`}
         </button>
       )}

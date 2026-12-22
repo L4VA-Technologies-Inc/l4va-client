@@ -78,6 +78,11 @@ export class PilotApiProvider {
     return axiosInstance.get(`${V(slug)}/mandate`);
   }
 
+  /** { regime }: current regime, signals and target weights; regime is null without a regime rule. */
+  static getRegime(slug) {
+    return axiosInstance.get(`${V(slug)}/regime`);
+  }
+
   static getMandateVersions(slug) {
     return axiosInstance.get(`${V(slug)}/mandate/versions`);
   }

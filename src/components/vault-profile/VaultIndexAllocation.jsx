@@ -124,8 +124,16 @@ const StackBar = ({ segments, field, active, setActive, className }) => (
   </div>
 );
 
-const SegmentDetail = ({ segment }) => {
-  if (!segment) return <span className="text-dark-100">Hover or tap an asset to compare it with its target.</span>;
+const SegmentDetail = ({ segment, showTargets, showNextTrade }) => {
+  if (!segment) {
+    return (
+      <span className="text-dark-100">
+        {showTargets
+          ? 'Hover or tap an asset to compare it with its target.'
+          : 'Hover or tap an asset to see its value.'}
+      </span>
+    );
+  }
   const drift = segment.actualBps - segment.targetBps;
   const abs = Math.abs(drift);
   const verdict =
@@ -133,17 +141,20 @@ const SegmentDetail = ({ segment }) => {
     abs < DRIFT_NOTICE_BPS
       ? { text: 'on target', cls: 'text-dark-100' }
       : drift > 0
-        ? { text: `${formatBps(abs)} too much · next rebalance sells`, cls: 'text-orange-400' }
-        : { text: `${formatBps(abs)} too little · next rebalance buys`, cls: 'text-sky-400' };
+        ? {
+            text: `${formatBps(abs)} too much${showNextTrade ? ' · next rebalance sells' : ''}`,
+            cls: 'text-orange-400',
+          }
+        : { text: `${formatBps(abs)} too little${showNextTrade ? ' · next rebalance buys' : ''}`, cls: 'text-sky-400' };
   return (
     <>
       <span className="h-3 w-3 flex-shrink-0 rounded-full" style={{ background: segment.color }} />
       <span className="font-medium">{segment.label}</span>
       <span className="tabular-nums">
-        {formatBps(segment.actualBps)} now{' '}
-        <span className="text-dark-100">· target {formatBps(segment.targetBps)}</span>
+        {formatBps(segment.actualBps)} now
+        {showTargets && <span className="text-dark-100"> · target {formatBps(segment.targetBps)}</span>}
       </span>
-      <span className={cn('text-xs sm:ml-auto', verdict.cls)}>{verdict.text}</span>
+      {showTargets && <span className={cn('text-xs sm:ml-auto', verdict.cls)}>{verdict.text}</span>}
       {segment.value && <span className="tabular-nums text-dark-100">{segment.value}</span>}
     </>
   );
@@ -154,7 +165,7 @@ const SegmentDetail = ({ segment }) => {
  * so drift is a segment that is wider or narrower than the one below it. Hovering a segment or a
  * legend entry highlights that asset in both bars and spells it out underneath.
  */
-const NowTargetBars = ({ segments }) => {
+const NowTargetBars = ({ segments, showTargets, showNextTrade }) => {
   const [active, setActive] = useState(null);
   const current = segments.find(s => s.key === active);
   return (
@@ -162,8 +173,12 @@ const NowTargetBars = ({ segments }) => {
       <div className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2 text-xs text-dark-100">
         <span>Now</span>
         <StackBar segments={segments} field="actualBps" active={active} setActive={setActive} className="h-4" />
-        <span>Target</span>
-        <StackBar segments={segments} field="targetBps" active={active} setActive={setActive} className="h-2" />
+        {showTargets && (
+          <>
+            <span>Target</span>
+            <StackBar segments={segments} field="targetBps" active={active} setActive={setActive} className="h-2" />
+          </>
+        )}
       </div>
       <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
         {segments.map(s => (
@@ -189,7 +204,7 @@ const NowTargetBars = ({ segments }) => {
         className="flex min-h-[2.75rem] flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-steel-850 px-4 py-2 text-sm"
         aria-live="polite"
       >
-        <SegmentDetail segment={current} />
+        <SegmentDetail segment={current} showTargets={showTargets} showNextTrade={showNextTrade} />
       </div>
     </div>
   );
@@ -293,7 +308,7 @@ const formatHolding = a => {
   return `${text} ${a.symbol ?? ''}`.trim();
 };
 
-const HoldingRow = ({ asset, actualBps, targetBps, driftBps, value, holding, note }) => (
+const HoldingRow = ({ asset, actualBps, targetBps, driftBps, value, holding, note, showTargets = true }) => (
   <li className={cn('flex items-center gap-4 py-3', ROW_GRID)}>
     <div className="min-w-0 flex-1">
       {asset}
@@ -309,11 +324,9 @@ const HoldingRow = ({ asset, actualBps, targetBps, driftBps, value, holding, not
       <div className="flex flex-col items-end gap-1 text-right sm:contents">
         <p className="tabular-nums sm:text-right">
           <span className="font-medium">{formatBps(actualBps)}</span>
-          <span className="text-xs text-dark-100"> of {formatBps(targetBps)}</span>
+          {showTargets && <span className="text-xs text-dark-100"> of {formatBps(targetBps)}</span>}
         </p>
-        <div className="sm:text-right">
-          <DriftChip driftBps={driftBps} />
-        </div>
+        <div className="sm:text-right">{showTargets && <DriftChip driftBps={driftBps} />}</div>
         <div className="sm:text-right">
           <p className="text-sm tabular-nums text-dark-100 sm:text-base sm:text-white">{value}</p>
           {holding && <p className="text-xs tabular-nums text-dark-100">{holding}</p>}
@@ -509,6 +522,12 @@ export const VaultIndexAllocationView = ({
   terminating = false,
   minTradeNative,
   loadingHoldings = false,
+  // Other vault kinds (AI vaults on Cardano) reuse this view with their own wording.
+  title = 'Index basket',
+  info = 'Values are live swap quotes into ETH, refreshed every minute. Drift is actual minus target, as a share of basket plus cash.',
+  cash = { label: 'Cash', name: 'Cash reserve', symbol: 'ETH' },
+  showTargets = true,
+  showSchedule = true,
 }) => {
   // Hooks first: the early return below must not change their order.
   const [storedView, setView] = useBasketView();
@@ -567,7 +586,7 @@ export const VaultIndexAllocationView = ({
         })),
         {
           key: 'reserve',
-          label: 'Cash',
+          label: cash.label,
           actualBps: portfolio.reserve.actualBps,
           targetBps: portfolio.reserve.targetBps,
           color: RESERVE_COLOR,
@@ -581,10 +600,9 @@ export const VaultIndexAllocationView = ({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <InfoTip icon={PieChart} iconClassName="h-5 w-5">
-            Values are live swap quotes into ETH, refreshed every minute. Drift is actual minus target, as a share of
-            basket plus cash.
+            {info}
           </InfoTip>
-          <h3 className="text-lg font-semibold">Index basket</h3>
+          <h3 className="text-lg font-semibold">{title}</h3>
           {config.version > 1 && <span className="text-xs text-dark-100">v{config.version} · set by governance</span>}
         </div>
         {hasHoldings && showSwitcher && <ViewSwitch view={view} onChange={setView} />}
@@ -614,7 +632,9 @@ export const VaultIndexAllocationView = ({
           {showSwitcher && <BasketSummary portfolio={portfolio} />}
 
           {/* With the List / Tiles / Drift views the stacked bar only repeated them. */}
-          {!showSwitcher && <NowTargetBars segments={segments} />}
+          {!showSwitcher && (
+            <NowTargetBars segments={segments} showTargets={showTargets} showNextTrade={showSchedule} />
+          )}
 
           {view === 'tiles' && <BasketTiles assets={holdings} formatValue={formatValue} />}
           {view === 'drift' && <BasketDriftChart assets={holdings} formatValue={formatValue} />}
@@ -626,7 +646,7 @@ export const VaultIndexAllocationView = ({
                 <div className={cn('hidden pb-2 text-xs text-dark-100', ROW_GRID)}>
                   <span>Asset</span>
                   <SortHeader label="Weight" sortKey="weight" sort={sort} setSort={setSort} />
-                  <span className="text-right">Drift</span>
+                  <span className="text-right">{showTargets && 'Drift'}</span>
                   <SortHeader label="Value" sortKey="value" sort={sort} setSort={setSort} />
                 </div>
                 <ul className="divide-y divide-steel-800 border-y border-steel-800">
@@ -639,7 +659,8 @@ export const VaultIndexAllocationView = ({
                       targetBps={asset.targetBps}
                       driftBps={asset.driftBps}
                       value={formatValue(asset)}
-                      holding={formatHolding(asset)}
+                      holding={asset.holding ?? formatHolding(asset)}
+                      showTargets={showTargets}
                     />
                   ))}
                   {(!large || filter === 'all') && (
@@ -651,8 +672,8 @@ export const VaultIndexAllocationView = ({
                             <Wallet className="h-4 w-4 text-dark-100" />
                           </span>
                           <div>
-                            <p className="font-medium">Cash reserve</p>
-                            <p className="text-xs text-dark-100">ETH</p>
+                            <p className="font-medium">{cash.name}</p>
+                            <p className="text-xs text-dark-100">{cash.symbol}</p>
                           </div>
                         </div>
                       }
@@ -660,6 +681,7 @@ export const VaultIndexAllocationView = ({
                       targetBps={portfolio.reserve.targetBps}
                       driftBps={portfolio.reserve.actualBps - portfolio.reserve.targetBps}
                       value={formatValue(portfolio.reserve)}
+                      showTargets={showTargets}
                     />
                   )}
                 </ul>
@@ -681,7 +703,7 @@ export const VaultIndexAllocationView = ({
         </>
       )}
 
-      {!terminated && !terminating && (
+      {showSchedule && !terminated && !terminating && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-steel-850 px-4 py-3 text-sm">
           <span className="flex items-center gap-2 text-dark-100">
             <RefreshCcw className="h-4 w-4" />

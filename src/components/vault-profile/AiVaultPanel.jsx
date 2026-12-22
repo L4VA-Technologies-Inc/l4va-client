@@ -2,26 +2,8 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { PilotTradePanel } from '@/components/pilot/PilotTradePanel';
 
-// Side panel of an AI vault (archetype ai_liquid) on /vaults/:id: NAV, VT price, USDCx for
-// redeems and buy / redeem with USDCx, in place of the phase countdown and Contribute.
-
-const usd = n =>
-  Number(n).toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: n < 1 ? 6 : 2 });
-
-const ago = ms => {
-  const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
-  return s < 60 ? `${s}s ago` : `${Math.round(s / 60)} min ago`;
-};
-
-const Row = ({ label, value, hint }) => (
-  <div className="flex items-baseline justify-between gap-3">
-    <span className="text-sm text-dark-100">{label}</span>
-    <span className="text-right">
-      <span className="font-semibold text-white">{value}</span>
-      {hint && <span className="block text-xs text-dark-100">{hint}</span>}
-    </span>
-  </div>
-);
+// Side panel of an AI vault (archetype ai_liquid) on /vaults/:id: buy / redeem with USDCx, in place
+// of the phase countdown and Contribute. NAV and token price are in the page header already.
 
 const Banner = ({ tone, children }) => {
   const tones = {
@@ -46,21 +28,14 @@ export const AiVaultPanel = ({ vault }) => {
     .map(a => a.label);
   const unavailable = !!ai.error || paused || !ai.marketOpen;
   // The trade panel estimates from NAV, supply and fee.
-  const tradeVault = { navUsd: ai.navUsd, state: { vtSupply: ai.vtSupply, feeBps: ai.feeBps } };
+  const tradeVault = {
+    navUsd: ai.navUsd,
+    redeemableUsd: Number(ai.usdcxHeld) / 1e6,
+    state: { vtSupply: ai.vtSupply, feeBps: ai.feeBps },
+  };
 
   return (
     <div className="space-y-4">
-      <div className="space-y-2 rounded-lg border border-steel-750 bg-steel-900 p-4">
-        <Row label="Net asset value" value={usd(ai.navUsd)} hint={`Powered by Pyth · ${ago(ai.priceTimestampMs)}`} />
-        <Row label="Vault token price" value={usd(ai.vtPriceUsd)} />
-        <Row
-          label="USDCx for redeems"
-          value={usd(Number(ai.usdcxHeld) / 1e6)}
-          hint={`${ai.stablePct.toFixed(1)}% of NAV`}
-        />
-        <Row label="Fee" value={`${(ai.feeBps / 100).toFixed(2)}%`} hint="on each buy and redeem" />
-      </div>
-
       {ai.error && <Banner tone="yellow">Live prices are not available right now. Trading resumes with them.</Banner>}
       {retired && <Banner tone="grey">This vault is retired: buying is closed, redeeming stays open.</Banner>}
       {!ai.error && !ai.marketOpen && (
@@ -78,7 +53,8 @@ export const AiVaultPanel = ({ vault }) => {
       <PilotTradePanel
         slug={ai.slug}
         vault={tradeVault}
-        layout="stack"
+        layout="card"
+        symbol={vault.vaultTokenTicker || 'VT'}
         buyDisabled={unavailable || retired}
         redeemDisabled={unavailable}
         onConfirmed={() => queryClient.invalidateQueries({ queryKey: ['vault', vault.id] })}

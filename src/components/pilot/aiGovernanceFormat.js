@@ -3,6 +3,41 @@
 export const money = n =>
   Number(n).toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
 
+const ASSET_INFO = {
+  gold: { symbol: 'Gold', image: '/assets/white-list/gold.webp' },
+  silver: { symbol: 'Silver', image: null },
+  ada: { symbol: 'ADA', image: '/assets/icons/ada.svg' },
+};
+
+/** Short name and icon of a vault asset ({ id, label }). */
+export const assetInfo = a => ASSET_INFO[a.id] ?? { symbol: a.label ?? a.id, image: null };
+
+const GRAMS_PER_TROY_OUNCE = 31.1034768;
+
+/** Metal held in grams, from its value and price per ounce; null for other assets. */
+export const gramsHeld = a =>
+  a.feedUnit === 'troy ounce' && a.priceUsd > 0 ? (a.valueUsd / a.priceUsd) * GRAMS_PER_TROY_OUNCE : null;
+
+const REGIME_NAME = {
+  'risk-on': 'Risk-on',
+  neutral: 'Neutral',
+  'risk-off': 'Risk-off',
+  defensive: 'Defensive',
+};
+export const regimeName = name => REGIME_NAME[name] ?? name;
+
+const SIGNAL_NAME = { BTC: 'Bitcoin', XAU: 'Gold', 'S&P500': 'S&P 500', DXY: 'US dollar', US10Y: 'US 10Y yield' };
+export const signalName = label => SIGNAL_NAME[label] ?? label;
+
+export const signedPct = n => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(1)}%`;
+
+/** { gold: 20, ada: 50 } -> "50% ADA · 20% Gold · 30% USDCx", largest first, cash last. */
+export const weightsText = weights => {
+  const parts = Object.entries(weights).sort((x, y) => y[1] - x[1]);
+  const cash = 100 - parts.reduce((n, [, w]) => n + w, 0);
+  return [...parts.map(([id, w]) => `${w}% ${assetInfo({ id }).symbol}`), `${cash}% USDCx`].join(' · ');
+};
+
 /** Vault asset amount for display: ADA vaults count lovelace, token vaults whole token units. */
 export const assetAmount = (units, assetLabel, holdsAda = false) => {
   const n = Number(units);
@@ -95,7 +130,7 @@ export const STATUS_HINT = {
 
 export const OUTCOME_LABEL = {
   proposed: 'Proposal opened',
-  none: 'No action',
+  none: 'No trade',
   rejected: 'Answer rejected by the limits',
   blocked: 'Blocked',
   error: 'Error',

@@ -40,6 +40,16 @@ export const usePilotVault = slug =>
     retry: 1,
   });
 
+/** What the AI's rules say right now (regime, signals, target weights); null without a regime rule. */
+export const useAiRegime = slug =>
+  useQuery({
+    queryKey: ['catalyst-pilot', slug, 'regime'],
+    queryFn: async () => (await PilotApiProvider.getRegime(slug)).data?.regime ?? null,
+    enabled: !!slug,
+    refetchInterval: 60000,
+    retry: 1,
+  });
+
 const POLL_MS = 6000;
 
 /** The vault was spent by another tx between build and submit (API 409 or node rejection). */
