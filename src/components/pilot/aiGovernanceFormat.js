@@ -26,7 +26,14 @@ const REGIME_NAME = {
 };
 export const regimeName = name => REGIME_NAME[name] ?? name;
 
-const SIGNAL_NAME = { BTC: 'Bitcoin', XAU: 'Gold', 'S&P500': 'S&P 500', DXY: 'US dollar', US10Y: 'US 10Y yield' };
+const SIGNAL_NAME = {
+  BTC: 'Bitcoin',
+  XAU: 'Gold',
+  'S&P500': 'S&P 500',
+  DXY: 'US dollar',
+  US10Y: 'US 10Y yield',
+  VXX: 'Volatility (VXX)',
+};
 export const signalName = label => SIGNAL_NAME[label] ?? label;
 
 export const signedPct = n => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(1)}%`;

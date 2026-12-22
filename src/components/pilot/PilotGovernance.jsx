@@ -175,6 +175,7 @@ export const PilotGovernance = ({ vault, showProposals = true, className = 'mt-1
           : 'Token holders can stop any trade.'}
       </p>
       <AiStrategyCard
+        assets={vault.assets}
         mandate={mandate}
         versions={versions}
         live={live}

@@ -44,7 +44,7 @@ const Limit = ({ label, value }) => (
  * The AI strategy in one look: what the market signals say now, the mix the vault aims for and the
  * main safeguards. How it works, every limit and the original mandate text are one click away.
  */
-export const AiStrategyCard = ({ mandate, versions = [], live, regime, chart }) => {
+export const AiStrategyCard = ({ mandate, versions = [], live, regime, chart, assets }) => {
   if (!mandate) return <p className="mt-3 text-sm text-dark-100">No strategy set yet.</p>;
   const l = mandate.limits;
   const auto = mandate.execution === 'auto';
@@ -53,7 +53,11 @@ export const AiStrategyCard = ({ mandate, versions = [], live, regime, chart }) 
   const rule = mandate.rules.find(r => r.type === 'regime');
   const regimes = sortedRegimes(rule);
   const days = rule ? Math.round(rule.windowHours / 24) : 0;
-  const mix = r => (r.targetWeights ? weightsText(r.targetWeights) : `${r.targetAssetPct}% in the asset`);
+  const only = assets?.length === 1 ? assets[0].id : null;
+  const mix = r => {
+    if (r.targetWeights) return weightsText(r.targetWeights);
+    return only ? weightsText({ [only]: r.targetAssetPct }) : `${r.targetAssetPct}% in the asset`;
+  };
 
   return (
     <div className="mt-3 overflow-hidden rounded-xl border border-steel-750 bg-steel-850">
