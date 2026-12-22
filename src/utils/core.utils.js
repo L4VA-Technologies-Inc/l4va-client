@@ -853,3 +853,16 @@ export const getCountdownTime = vault => {
 
   return VAULT_STATUS_CONFIG[status].getCountdownTime(vault);
 };
+
+/** Origin label for an asset row: ETH the vault got from selling an NFT reads "Sale proceeds". */
+export const formatAssetOrigin = asset =>
+  asset?.originType === 'bought' && String(asset?.type).toLowerCase() === 'eth' ? 'Sale proceeds' : asset?.originType;
+
+/** Keeps only an ETH amount as the user types: digits, one decimal point (comma accepted), at most 18 decimals. */
+export const sanitizeEthInput = value => {
+  const s = String(value ?? '')
+    .replace(/,/g, '.')
+    .replace(/[^\d.]/g, '');
+  const [int, ...rest] = s.split('.');
+  return rest.length ? `${int}.${rest.join('').slice(0, 18)}` : int;
+};

@@ -4,6 +4,8 @@ import SwapAction from './SwapAction';
 import EvmSwapAction from './EvmSwapAction';
 import EvmNftSellOfferAction from './EvmNftSellOfferAction';
 import EvmNftBuyAction from './EvmNftBuyAction';
+import EvmNftListAction from './EvmNftListAction';
+import EvmNftUnlistAction from './EvmNftUnlistAction';
 
 import { useNftMarketplaceEnabled } from '@/hooks/useNftMarketplace';
 import { LavaSteelSelect } from '@/components/shared/LavaSelect.jsx';
@@ -25,6 +27,8 @@ const cardanoMarketOptions = [
 const evmMarketOptions = [{ value: 'evm_swap', label: 'Swap (Uniswap)' }];
 // Robinhood NFT marketplace (Seaport). Index vaults trade only through re-weights.
 const evmNftMarketOptions = [
+  { value: 'evm_nft_list', label: 'List NFT on OpenSea' },
+  { value: 'evm_nft_unlist', label: 'Withdraw NFT listing' },
   { value: 'evm_nft_sell_offer', label: 'Sell NFT at an offer' },
   { value: 'evm_nft_buy', label: 'Buy NFT (OpenSea listing)' },
 ];
@@ -103,6 +107,12 @@ export const MarketActions = ({ vault, vaultId, assetsWhitelist, onDataChange, e
       )}
       {evmNftEnabled && selectedOption === 'evm_nft_sell_offer' && (
         <EvmNftSellOfferAction vault={vault} onDataChange={handleActionDataChange} error={error} />
+      )}
+      {evmNftEnabled && selectedOption === 'evm_nft_list' && (
+        <EvmNftListAction vault={vault} onDataChange={handleActionDataChange} error={error} />
+      )}
+      {evmNftEnabled && selectedOption === 'evm_nft_unlist' && (
+        <EvmNftUnlistAction vault={vault} onDataChange={handleActionDataChange} error={error} />
       )}
       {evmNftEnabled && selectedOption === 'evm_nft_buy' && (
         <EvmNftBuyAction vault={vault} onDataChange={handleActionDataChange} error={error} />

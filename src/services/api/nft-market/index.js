@@ -46,4 +46,18 @@ export class NftMarketApiProvider {
     const { data } = await axiosInstance.get(`${base}/vaults/${vaultId}/bought-nfts`);
     return data;
   }
+
+  /** Fixed-price OpenSea listings of the vault NFTs (status: active | sold | cancelled). */
+  static async getListings(vaultId, status) {
+    const { data } = await axiosInstance.get(`${base}/vaults/${vaultId}/nft-listings`, {
+      params: status ? { status } : {},
+    });
+    return data;
+  }
+
+  /** NFTs held directly by the vault (contributed, still locked): what can be listed. */
+  static async getListableNfts(vaultId) {
+    const { data } = await axiosInstance.post(`${base}/assets/contributed/${vaultId}`, { page: 1, limit: 100 });
+    return (data?.items || []).filter(a => a.type === 'nft' && a.status === 'locked');
+  }
 }

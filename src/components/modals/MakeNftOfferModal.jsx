@@ -5,6 +5,7 @@ import { useSignTypedData } from 'wagmi';
 import { readContract } from 'wagmi/actions';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { sanitizeEthInput } from '@/utils/core.utils';
 import { ModalWrapper } from '@/components/shared/ModalWrapper';
 import { NftSaleFeeBreakdown, useNftTradeFees } from '@/components/shared/NftTradeFees';
 import PrimaryButton from '@/components/shared/PrimaryButton';
@@ -234,7 +235,7 @@ export const MakeNftOfferModal = ({ isOpen, onClose, vault, nftContract, tokenId
             inputMode="decimal"
             placeholder="0.00"
             value={price}
-            onChange={e => setPrice(e.target.value.replace(',', '.'))}
+            onChange={e => setPrice(sanitizeEthInput(e.target.value))}
             disabled={busy}
           />
           {priceWei && <span className="text-dark-100">{pct(floorDiff)}</span>}

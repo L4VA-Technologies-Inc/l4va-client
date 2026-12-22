@@ -134,7 +134,8 @@ export function buildOfferParameters({ offerer, weth, nft, tokenId, priceWei, du
     ],
     orderType: 0,
     startTime: String(now - 60),
-    endTime: String(now + durationSec),
+    // Margin for the time spent signing: the API checks the lifetime left when the offer arrives.
+    endTime: String(now + durationSec + 600),
     zoneHash: ZERO_BYTES32,
     salt: randomSalt(),
     conduitKey: ZERO_BYTES32,
