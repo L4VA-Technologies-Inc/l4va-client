@@ -13,13 +13,13 @@ import { formatCompactNumber, formatVaultStatus } from '@/utils/core.utils';
 // Stage as a status dot + plain text: only live vaults get colour, finished ones fade out.
 const stageTone = status => {
   const s = String(status || '');
-  if (s.startsWith('acquire') || s === 'contribution' || s === 'published')
+  if (s.startsWith('acquire') || s === 'contribution' || s === 'published' || s === 'live')
     return { dot: 'bg-emerald-400', text: 'text-white' };
   if (s === 'locked' || s.startsWith('gov')) return { dot: 'bg-sky-400', text: 'text-white' };
   return { dot: 'bg-dark-100/60', text: 'text-dark-100' };
 };
 
-const isLive = status => String(status || '').startsWith('acquire') || status === 'contribution';
+const isLive = status => String(status || '').startsWith('acquire') || status === 'contribution' || status === 'live';
 
 const relativeAge = iso => {
   const t = Date.parse(iso);

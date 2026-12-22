@@ -27,7 +27,37 @@ const Num = ({ label, value, onChange, step = 'any' }) => (
   </label>
 );
 
-const RuleRow = ({ rule, onChange, onRemove, assetName }) => {
+/** Basket regime: a target share of NAV per asset in each regime; the rest stays in USDCx. */
+const WeightsEditor = ({ rule, set, assets }) => (
+  <div className="col-span-full mt-1 flex flex-col gap-2">
+    {(rule.regimes ?? []).map((r, i) => {
+      const weights = r.targetWeights ?? {};
+      const total = Object.values(weights).reduce((a, b) => a + (Number(b) || 0), 0);
+      const update = (key, v) => {
+        const next = { ...weights, [key]: v ?? 0 };
+        const sum = Object.values(next).reduce((a, b) => a + (Number(b) || 0), 0);
+        set({
+          regimes: rule.regimes.map((x, j) => (j === i ? { ...x, targetWeights: next, targetAssetPct: sum } : x)),
+        });
+      };
+      return (
+        <div key={r.name} className="grid items-end gap-2 sm:grid-cols-4">
+          <div className="text-xs text-white">
+            {r.name} <span className="text-dark-100">(score ≥ {r.minScore})</span>
+          </div>
+          {assets.map(a => (
+            <Num key={a.id} label={`${a.label} %`} value={weights[a.id]} onChange={v => update(a.id, v)} />
+          ))}
+          <div className={`text-xs ${total > 100 ? 'text-red-300' : 'text-dark-100'}`}>
+            USDCx {Math.max(0, 100 - total)}%{total > 100 ? ' (over 100%)' : ''}
+          </div>
+        </div>
+      );
+    })}
+  </div>
+);
+
+const RuleRow = ({ rule, onChange, onRemove, assetName, assets }) => {
   const set = patch => onChange({ ...rule, ...patch });
   return (
     <div className="rounded-lg border border-steel-750 bg-steel-900 p-3">
@@ -54,16 +84,20 @@ const RuleRow = ({ rule, onChange, onRemove, assetName }) => {
             <Num label="Window, hours" value={rule.windowHours} step="1" onChange={v => set({ windowHours: v })} />
             <Num label="Deadband %" value={rule.deadbandPct} onChange={v => set({ deadbandPct: v })} />
             <Num label="Tolerance %" value={rule.tolerancePct} onChange={v => set({ tolerancePct: v })} />
-            {(rule.regimes ?? []).map((r, i) => (
-              <Num
-                key={r.name}
-                label={`${r.name} (score ≥ ${r.minScore}) asset %`}
-                value={r.targetAssetPct}
-                onChange={v =>
-                  set({ regimes: rule.regimes.map((x, j) => (j === i ? { ...x, targetAssetPct: v } : x)) })
-                }
-              />
-            ))}
+            {assets && rule.regimes?.every(r => r.targetWeights) ? (
+              <WeightsEditor rule={rule} set={set} assets={assets} />
+            ) : (
+              (rule.regimes ?? []).map((r, i) => (
+                <Num
+                  key={r.name}
+                  label={`${r.name} (score ≥ ${r.minScore}) asset %`}
+                  value={r.targetAssetPct}
+                  onChange={v =>
+                    set({ regimes: rule.regimes.map((x, j) => (j === i ? { ...x, targetAssetPct: v } : x)) })
+                  }
+                />
+              ))
+            )}
           </>
         )}
         {(rule.type === 'move' || rule.type === 'level') && (
@@ -99,7 +133,8 @@ const RuleRow = ({ rule, onChange, onRemove, assetName }) => {
  * Admin form for a new mandate version. Requests carry the admin service token,
  * which stays in this component's memory only.
  */
-export const AiMandateEditor = ({ mandate, onSave, onRunAi, assetName = 'the asset' }) => {
+/** `assets` (basket vaults): the basket's assets; regime rules then edit a target weight per asset. */
+export const AiMandateEditor = ({ mandate, onSave, onRunAi, assetName = 'the asset', assets = null }) => {
   const [token, setToken] = useState('');
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState(() => ({
@@ -156,13 +191,20 @@ export const AiMandateEditor = ({ mandate, onSave, onRunAi, assetName = 'the ass
         {draft.rules.map((rule, i) => (
           <RuleRow
             assetName={assetName}
+            assets={assets}
             key={i}
             rule={rule}
             onChange={r => set({ rules: draft.rules.map((x, j) => (j === i ? r : x)) })}
             onRemove={() => set({ rules: draft.rules.filter((_, j) => j !== i) })}
           />
         ))}
-        <div className="flex gap-2">
+        {assets && (
+          <p className="text-xs text-dark-100">
+            Basket vault: the AI follows regime rules with a target weight per asset; band, move and level rules do not
+            apply.
+          </p>
+        )}
+        <div className={`flex gap-2 ${assets ? 'hidden' : ''}`}>
           {Object.keys(NEW_RULE).map(t => (
             <button
               key={t}

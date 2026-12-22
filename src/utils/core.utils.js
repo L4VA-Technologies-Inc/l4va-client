@@ -793,6 +793,13 @@ const VAULT_STATUS_CONFIG = {
     buttonText: '',
     isCountdownActive: false,
   },
+  // AI vaults: buy / redeem at NAV any time, no phase countdown.
+  live: {
+    countdownName: '',
+    getCountdownTime: () => 'Live',
+    buttonText: '',
+    isCountdownActive: false,
+  },
 };
 
 export const getCountdownName = vault => {

@@ -252,7 +252,8 @@ export const VaultGovernance = ({ vault }) => {
     );
   };
 
-  const showProposalList = ['locked', 'burned', 'terminating', 'expansion', 'acquire_expansion'].includes(
+  // `live`: AI vaults trade continuously, their proposals are always open.
+  const showProposalList = ['locked', 'burned', 'terminating', 'expansion', 'acquire_expansion', 'live'].includes(
     vault.vaultStatus
   );
 

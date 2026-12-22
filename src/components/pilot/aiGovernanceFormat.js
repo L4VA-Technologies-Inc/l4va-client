@@ -55,11 +55,21 @@ export const ruleText = rule => {
     }
     case 'regime': {
       const days = rule.windowHours % 24 === 0 ? `${rule.windowHours / 24} d` : `${rule.windowHours} h`;
-      const regimes = [...(rule.regimes ?? [])]
-        .sort((x, y) => y.minScore - x.minScore)
-        .map(r => `${r.name} ${r.targetAssetPct}%`)
-        .join(' / ');
+      const sorted = [...(rule.regimes ?? [])].sort((x, y) => y.minScore - x.minScore);
       const signals = (rule.signals ?? []).map(s => s.label).join(', ');
+      // Basket vaults: a target weight per asset in each regime.
+      if (sorted.length && sorted.every(r => r.targetWeights)) {
+        const weights = sorted
+          .map(
+            r =>
+              `${r.name} ${Object.entries(r.targetWeights)
+                .map(([k, w]) => `${k} ${w}%`)
+                .join(' + ')}`
+          )
+          .join(' / ');
+        return `Risk regime (${signals}, ${days} change): target weights ${weights}, ±${rule.tolerancePct}% tolerance`;
+      }
+      const regimes = sorted.map(r => `${r.name} ${r.targetAssetPct}%`).join(' / ');
       return `Macro regime (${signals}, ${days} change): asset share ${regimes}, ±${rule.tolerancePct}% tolerance`;
     }
     default:

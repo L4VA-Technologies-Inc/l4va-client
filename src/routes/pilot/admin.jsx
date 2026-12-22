@@ -12,9 +12,11 @@ const input =
 const card = 'rounded-xl border border-steel-750 bg-steel-850 p-5';
 
 const EMPTY = {
+  kind: 'single',
   slug: '',
   name: '',
   assetId: 'gold',
+  basketId: 'gold-ada',
   strategy: 'rotation',
   scriptHash: '',
   scriptAddress: '',
@@ -30,19 +32,26 @@ const Field = ({ label, value, onChange, placeholder }) => (
   </label>
 );
 
-function RegisterForm({ token, assets, onDone }) {
+function RegisterForm({ token, assets, baskets, onDone }) {
   const [form, setForm] = useState(EMPTY);
   const [json, setJson] = useState('');
   const [busy, setBusy] = useState(false);
   const set = patch => setForm(f => ({ ...f, ...patch }));
-  const asset = assets.find(a => a.id === form.assetId);
+  const isBasket = form.kind === 'basket';
+  const strategies = isBasket
+    ? (baskets.find(b => b.id === form.basketId)?.strategies ?? [])
+    : (assets.find(a => a.id === form.assetId)?.strategies ?? []);
 
   // The deploy script prints the registration JSON: paste it to fill the form.
   const fromJson = text => {
     setJson(text);
     try {
       const j = JSON.parse(text);
-      set(Object.fromEntries(Object.keys(EMPTY).map(k => [k, j[k] ?? form[k]])));
+      set({
+        ...Object.fromEntries(Object.keys(EMPTY).map(k => [k, j[k] ?? form[k]])),
+        // deploy-basket-vault.ts prints basketId; deploy-pilot-vault.ts prints assetId.
+        kind: j.basketId ? 'basket' : 'single',
+      });
     } catch {
       // keep typing
     }
@@ -59,7 +68,10 @@ function RegisterForm({ token, assets, onDone }) {
       } catch {
         manifest = undefined;
       }
-      const { data } = await PilotApiProvider.registerVault({ ...form, manifest }, token);
+      const { kind, assetId, basketId, ...common } = form;
+      const body =
+        kind === 'basket' ? { ...common, basketId, template: 'BASKET_V6', manifest } : { ...common, assetId, manifest };
+      const { data } = await PilotApiProvider.registerVault(body, token);
       toast.success(
         `Registered ${data.slug}${data.defaultMandateVersion ? ' with its starting mandate (AI off)' : ''}`
       );
@@ -77,8 +89,9 @@ function RegisterForm({ token, assets, onDone }) {
     <form className={`${card} flex flex-col gap-3`} onSubmit={submit}>
       <h2 className="text-lg font-semibold text-white">Register a deployed vault</h2>
       <p className="text-xs text-dark-100">
-        Paste the JSON printed by deploy-pilot-vault.ts, or fill the fields. The API reads the treasury and checks its
-        datum against the asset registry before listing the vault.
+        Paste the JSON printed by deploy-pilot-vault.ts or deploy-basket-vault.ts, or fill the fields. The API reads the
+        treasury and checks its datum against the asset or basket registry before listing the vault. A basket also needs
+        the deploy manifest (scripts and reference UTxOs), so register it from the pasted JSON.
       </p>
       <textarea
         className={`${input} min-h-24 font-mono text-xs`}
@@ -90,19 +103,39 @@ function RegisterForm({ token, assets, onDone }) {
         <Field label="Slug (URL)" value={form.slug} onChange={v => set({ slug: v })} placeholder="gold-rotation" />
         <Field label="Name" value={form.name} onChange={v => set({ name: v })} placeholder="Gold Rotation" />
         <label className="flex flex-col gap-1 text-xs text-dark-100">
-          Asset
-          <select className={input} value={form.assetId} onChange={e => set({ assetId: e.target.value })}>
-            {assets.map(a => (
-              <option key={a.id} value={a.id}>
-                {a.label} (feed {a.feedId}){a.mainnetReady ? '' : ' · not cleared for mainnet'}
-              </option>
-            ))}
+          Kind
+          <select className={input} value={form.kind} onChange={e => set({ kind: e.target.value })}>
+            <option value="single">One asset + USDCx</option>
+            <option value="basket">Basket (several assets + USDCx)</option>
           </select>
         </label>
+        {isBasket ? (
+          <label className="flex flex-col gap-1 text-xs text-dark-100">
+            Basket
+            <select className={input} value={form.basketId} onChange={e => set({ basketId: e.target.value })}>
+              {baskets.map(b => (
+                <option key={b.id} value={b.id}>
+                  {b.label} ({b.assets.join(' + ')})
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <label className="flex flex-col gap-1 text-xs text-dark-100">
+            Asset
+            <select className={input} value={form.assetId} onChange={e => set({ assetId: e.target.value })}>
+              {assets.map(a => (
+                <option key={a.id} value={a.id}>
+                  {a.label} (feed {a.feedId}){a.mainnetReady ? '' : ' · not cleared for mainnet'}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className="flex flex-col gap-1 text-xs text-dark-100">
           Strategy
           <select className={input} value={form.strategy} onChange={e => set({ strategy: e.target.value })}>
-            {(asset?.strategies ?? []).map(s => (
+            {strategies.map(s => (
               <option key={s} value={s}>
                 {s}
               </option>
@@ -188,6 +221,74 @@ function VaultTable({ token, vaults, onChange }) {
   );
 }
 
+/** Basket weight caps: on-chain configuration the admin sets any time (0..100% per asset), as on the RH vaults. */
+function WeightCapsForm({ token, vaults }) {
+  const baskets = vaults.filter(v => v.kind === 'basket');
+  const [slug, setSlug] = useState('');
+  const [caps, setCaps] = useState({});
+  const [busy, setBusy] = useState(false);
+  const vault = baskets.find(v => v.slug === slug) ?? baskets[0];
+  if (!vault) return null;
+
+  const save = async () => {
+    if (!token) return toast.error('Enter the admin token');
+    const capsPct = vault.assets.map(a => Number(caps[a.id] ?? 100));
+    setBusy(true);
+    try {
+      const { data } = await PilotApiProvider.setWeightCaps(vault.slug, capsPct, token);
+      toast.success(`Weight caps sent: ${data.txHash.slice(0, 12)}…`);
+    } catch (err) {
+      toast.error(errText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className={`${card} flex flex-col gap-3`}>
+      <h2 className="text-lg font-semibold text-white">Basket weight caps</h2>
+      <p className="text-xs text-dark-100">
+        The most each asset may weigh after an AI purchase, checked by the contract. 100% = no cap. Target weights are
+        part of the AI mandate (vault page).
+      </p>
+      <div className="grid items-end gap-3 sm:grid-cols-4">
+        <label className="flex flex-col gap-1 text-xs text-dark-100">
+          Basket vault
+          <select className={input} value={vault.slug} onChange={e => setSlug(e.target.value)}>
+            {baskets.map(v => (
+              <option key={v.slug} value={v.slug}>
+                {v.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {vault.assets.map(a => (
+          <label key={a.id} className="flex flex-col gap-1 text-xs text-dark-100">
+            {a.label} cap %
+            <input
+              className={input}
+              type="number"
+              min="0"
+              max="100"
+              placeholder="100"
+              value={caps[a.id] ?? ''}
+              onChange={e => setCaps(c => ({ ...c, [a.id]: e.target.value }))}
+            />
+          </label>
+        ))}
+        <button
+          type="button"
+          disabled={busy}
+          onClick={save}
+          className="rounded-lg bg-orange-500 px-4 py-2 font-semibold text-white hover:bg-orange-600 disabled:opacity-50"
+        >
+          {busy ? 'Sending…' : 'Set caps'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function HealthPanel({ health }) {
   if (!health) return null;
   return (
@@ -257,13 +358,17 @@ function AdoptionTable({ report }) {
 function PilotAdminPage() {
   const [token, setToken] = useState('');
   const [assets, setAssets] = useState([]);
+  const [baskets, setBaskets] = useState([]);
   const [vaults, setVaults] = useState([]);
   const [report, setReport] = useState(null);
   const [health, setHealth] = useState(null);
 
   useEffect(() => {
     PilotApiProvider.getAssets()
-      .then(r => setAssets(r.data.assets))
+      .then(r => {
+        setAssets(r.data.assets);
+        setBaskets(r.data.baskets ?? []);
+      })
       .catch(() => setAssets([]));
   }, []);
 
@@ -333,7 +438,8 @@ function PilotAdminPage() {
 
       <HealthPanel health={health} />
       <VaultTable token={token} vaults={vaults} onChange={load} />
-      <RegisterForm token={token} assets={assets} onDone={load} />
+      <WeightCapsForm token={token} vaults={vaults} />
+      <RegisterForm token={token} assets={assets} baskets={baskets} onDone={load} />
       <AdoptionTable report={report} />
     </div>
   );

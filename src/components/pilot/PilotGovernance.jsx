@@ -23,7 +23,10 @@ const rebalanceEffect = p => {
   const before = (s.stableUsd / s.navUsd) * 100;
   const stableAfter = a.side === 'buy' ? s.stableUsd - a.estimatedUsd : s.stableUsd + a.estimatedUsd;
   const after = (stableAfter / s.navUsd) * 100;
-  return `USDCx ${before.toFixed(1)}% → ${after.toFixed(1)}% of NAV at ${money(s.assetPrice)}`;
+  // Basket vaults: the traded asset's own price (the snapshot has one per asset).
+  const price = a.assetKey ? s.assets?.find(x => x.key === a.assetKey)?.price : s.assetPrice;
+  const at = price ? ` at ${money(price)}` : '';
+  return `USDCx ${before.toFixed(1)}% → ${after.toFixed(1)}% of NAV${at}`;
 };
 
 const Proposal = ({ p, slug, assetLabel, holdsAda, assets }) => {
@@ -110,7 +113,11 @@ const Proposal = ({ p, slug, assetLabel, holdsAda, assets }) => {
  * Vault AI governance: mandate + live rules, asset price chart with trades,
  * proposals to vote on, AI decision log; admin editor with ?admin=1.
  */
-export const PilotGovernance = ({ vault }) => {
+/**
+ * `showProposals = false`: the regular vault page (/vaults/:id) lists and votes on the
+ * proposals in its own Governance tab; this section then shows the strategy, chart and AI log.
+ */
+export const PilotGovernance = ({ vault, showProposals = true, className = 'mt-12' }) => {
   const queryClient = useQueryClient();
   const isAdmin = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('admin') === '1';
 
@@ -158,7 +165,7 @@ export const PilotGovernance = ({ vault }) => {
     );
 
   return (
-    <section className="mt-12">
+    <section className={className}>
       <h2 className="text-xl font-semibold text-white">AI strategy and governance</h2>
       <p className="mt-1 text-sm text-dark-100">
         {vault.kind === 'basket'
@@ -176,8 +183,8 @@ export const PilotGovernance = ({ vault }) => {
         />
       </div>
 
-      <h3 className="mt-6 text-lg font-semibold text-white">Proposals</h3>
-      <div className="mt-3 flex flex-col gap-3">
+      {showProposals && <h3 className="mt-6 text-lg font-semibold text-white">Proposals</h3>}
+      <div className={`mt-3 flex flex-col gap-3 ${showProposals ? '' : 'hidden'}`}>
         {proposals.length === 0 ? (
           <p className="text-sm text-dark-100">No proposals yet.</p>
         ) : (
@@ -199,6 +206,7 @@ export const PilotGovernance = ({ vault }) => {
       {isAdmin && (
         <AiMandateEditor
           assetName={vault.assetLabel}
+          assets={vault.kind === 'basket' ? vault.assets : null}
           key={mandate?.version ?? 0}
           mandate={mandate}
           onSave={async (draft, token) => {

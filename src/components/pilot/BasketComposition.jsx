@@ -40,7 +40,10 @@ export const BasketComposition = ({ vault }) => {
                 )}
               </td>
               <td className="px-4 py-2">{held(a)}</td>
-              <td className="px-4 py-2">{usd(a.priceUsd)}</td>
+              <td className="px-4 py-2">
+                {usd(a.priceUsd)}
+                {a.feedUnit && a.feedUnit !== 'ADA' && <span className="text-xs text-dark-100"> / {a.feedUnit}</span>}
+              </td>
               <td className="px-4 py-2">{usd(a.valueUsd)}</td>
               <td className="px-4 py-2">
                 <div className="flex items-center gap-2">
@@ -50,7 +53,7 @@ export const BasketComposition = ({ vault }) => {
                   {pct(a.weightPct)}
                 </div>
               </td>
-              <td className="px-4 py-2 text-dark-100">{pct(a.maxWeightPct)}</td>
+              <td className="px-4 py-2 text-dark-100">{a.maxWeightPct == null ? '—' : pct(a.maxWeightPct)}</td>
             </tr>
           ))}
           <tr className="border-t border-steel-750">

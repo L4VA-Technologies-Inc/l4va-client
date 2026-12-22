@@ -25,6 +25,15 @@ export class PilotApiProvider {
     return axiosInstance.post(`${BASE}/admin/vaults`, body, { headers: { Authorization: `Bearer ${token}` } });
   }
 
+  /** Basket vaults: on-chain weight caps, percent per asset in basket order (admin config). */
+  static setWeightCaps(slug, capsPct, token) {
+    return axiosInstance.post(
+      `${BASE}/admin/vaults/${encodeURIComponent(slug)}/weight-caps`,
+      { capsPct },
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+  }
+
   static setVaultStatus(slug, status, token) {
     return axiosInstance.patch(
       `${BASE}/admin/vaults/${encodeURIComponent(slug)}/status`,

@@ -75,6 +75,8 @@ const VaultTabs = lazy(() =>
       };
     })
 );
+import { AiVaultPanel } from '@/components/vault-profile/AiVaultPanel';
+import { isAiVault } from '@/components/vaults/index/indexVault.utils';
 import { Spinner } from '@/components/Spinner';
 import { VaultSkeleton } from '@/components/vault-profile/VaultSkeleton';
 import { useAuth } from '@/lib/auth/auth';
@@ -843,33 +845,39 @@ export const VaultProfileView = ({ vault, activeTab: initialTab }) => {
               )}
             </div>
           </div>
-          <p className="mb-2 font-medium">{getCountdownName(vault)}</p>
-          <div className="mb-6 space-y-2">
-            <VaultCountdown
-              className="h-[65px]"
-              countdownValue={getCountdownTime(vault)}
-              color={vault.vaultStatus === 'locked' ? 'yellow' : 'red'}
-            />
-            {isPhaseTransitioning() && <PhaseTransitionInfo />}
-            {isRobinhoodVault && <EvmAllocationUnlockNotice status={vault.evmV13} />}
-            {isRobinhoodVault && <RecurringExpansionNotice vault={vault} />}
-          </div>
-          <div className="mb-6">{renderFailureBanner()}</div>
-          {isRobinhoodVault && vault.vaultStatus === VAULT_STATUSES.TERMINATING && (
-            <div className="mb-6">
-              <VaultTerminationRedeem vault={vault} vaultTokenAddress={evmVaultTokenAddress} />
-            </div>
+          {isAiVault(vault) ? (
+            <AiVaultPanel vault={vault} />
+          ) : (
+            <>
+              <p className="mb-2 font-medium">{getCountdownName(vault)}</p>
+              <div className="mb-6 space-y-2">
+                <VaultCountdown
+                  className="h-[65px]"
+                  countdownValue={getCountdownTime(vault)}
+                  color={vault.vaultStatus === 'locked' ? 'yellow' : 'red'}
+                />
+                {isPhaseTransitioning() && <PhaseTransitionInfo />}
+                {isRobinhoodVault && <EvmAllocationUnlockNotice status={vault.evmV13} />}
+                {isRobinhoodVault && <RecurringExpansionNotice vault={vault} />}
+              </div>
+              <div className="mb-6">{renderFailureBanner()}</div>
+              {isRobinhoodVault && vault.vaultStatus === VAULT_STATUSES.TERMINATING && (
+                <div className="mb-6">
+                  <VaultTerminationRedeem vault={vault} vaultTokenAddress={evmVaultTokenAddress} />
+                </div>
+              )}
+              {vault.vaultStatus !== 'locked' ? (
+                deferredReady ? (
+                  <Suspense fallback={<ContributionSkeleton />}>
+                    <VaultContribution vault={vault} />
+                  </Suspense>
+                ) : (
+                  <ContributionSkeleton />
+                )
+              ) : null}
+              {isMobileView === false && renderSwapBlock()}
+            </>
           )}
-          {vault.vaultStatus !== 'locked' ? (
-            deferredReady ? (
-              <Suspense fallback={<ContributionSkeleton />}>
-                <VaultContribution vault={vault} />
-              </Suspense>
-            ) : (
-              <ContributionSkeleton />
-            )
-          ) : null}
-          {isMobileView === false && renderSwapBlock()}
         </div>
         <div className="col-span-1 lg:col-span-2 min-w-0 space-y-6">
           <div className="bg-steel-950 rounded-xl p-4">
@@ -886,7 +894,7 @@ export const VaultProfileView = ({ vault, activeTab: initialTab }) => {
                 <StatsSkeleton />
               )}
             </div>
-            {!isBurned && <div className="flex justify-center mb-6">{renderActionButton()}</div>}
+            {!isBurned && !isAiVault(vault) && <div className="flex justify-center mb-6">{renderActionButton()}</div>}
             {deferredReady ? (
               <Suspense fallback={<TabsSkeleton />}>
                 <VaultTabs activeTab={activeTab} vault={vault} onTabChange={handleTabChange} />
@@ -895,7 +903,7 @@ export const VaultProfileView = ({ vault, activeTab: initialTab }) => {
               <TabsSkeleton />
             )}
           </div>
-          {isMobileView === true && renderSwapBlock()}
+          {isMobileView === true && !isAiVault(vault) && renderSwapBlock()}
         </div>
       </div>
     </>
