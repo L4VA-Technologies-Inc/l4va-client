@@ -15,43 +15,56 @@ export class PilotApiProvider {
     return axiosInstance.get(`${BASE}/assets`);
   }
 
-  // --- admin (token = admin service token, kept in memory by the caller) ---
+  // --- admin page: the API checks the signed-in wallet against its lists on every call ---
 
-  static listAllVaults(token) {
-    return axiosInstance.get(`${BASE}/admin/vaults`, { headers: { Authorization: `Bearer ${token}` } });
+  /** { who, view, create } of the signed-in wallet. */
+  static getAdminAccess() {
+    return axiosInstance.get(`${BASE}/admin/me`);
   }
 
-  static registerVault(body, token) {
-    return axiosInstance.post(`${BASE}/admin/vaults`, body, { headers: { Authorization: `Bearer ${token}` } });
+  static listAllVaults() {
+    return axiosInstance.get(`${BASE}/admin/vaults`);
+  }
+
+  /** Assets with live prices and the limits of the create form. */
+  static getCreateOptions() {
+    return axiosInstance.get(`${BASE}/admin/create/options`);
+  }
+
+  /** Latest vaults created from the form, with their progress. */
+  static listCreates() {
+    return axiosInstance.get(`${BASE}/admin/create`);
+  }
+
+  static createVault(body) {
+    return axiosInstance.post(`${BASE}/admin/create`, body);
+  }
+
+  /** Goes on with a creation that stopped; finished steps are not repeated. */
+  static continueCreate(id) {
+    return axiosInstance.post(`${BASE}/admin/create/${id}/continue`);
+  }
+
+  static registerVault(body) {
+    return axiosInstance.post(`${BASE}/admin/vaults`, body);
   }
 
   /** Basket vaults: on-chain weight caps, percent per asset in basket order (admin config). */
-  static setWeightCaps(slug, capsPct, token) {
-    return axiosInstance.post(
-      `${BASE}/admin/vaults/${encodeURIComponent(slug)}/weight-caps`,
-      { capsPct },
-      { headers: { Authorization: `Bearer ${token}` } }
-    );
+  static setWeightCaps(slug, capsPct) {
+    return axiosInstance.post(`${BASE}/admin/vaults/${encodeURIComponent(slug)}/weight-caps`, { capsPct });
   }
 
-  static setVaultStatus(slug, status, token) {
-    return axiosInstance.patch(
-      `${BASE}/admin/vaults/${encodeURIComponent(slug)}/status`,
-      { status },
-      { headers: { Authorization: `Bearer ${token}` } }
-    );
+  static setVaultStatus(slug, status) {
+    return axiosInstance.patch(`${BASE}/admin/vaults/${encodeURIComponent(slug)}/status`, { status });
   }
 
   /** Monitor results per vault; refresh = run a check now. */
-  static getHealth(token, refresh = false) {
-    return axiosInstance.get(`${BASE}/admin/health`, {
-      params: refresh ? { refresh: 1 } : {},
-      headers: { Authorization: `Bearer ${token}` },
-    });
+  static getHealth(refresh = false) {
+    return axiosInstance.get(`${BASE}/admin/health`, { params: refresh ? { refresh: 1 } : {} });
   }
 
-  static getAdoption(token) {
-    return axiosInstance.get(`${BASE}/adoption`, { headers: { Authorization: `Bearer ${token}` } });
+  static getAdoption() {
+    return axiosInstance.get(`${BASE}/adoption`);
   }
 
   /** One vault: registry entry + treasury, NAV, VT price. */
@@ -92,14 +105,14 @@ export class PilotApiProvider {
     return axiosInstance.get(`${V(slug)}/mandate/versions`);
   }
 
-  /** Admin only: `token` is the admin service token, kept in memory by the caller. */
-  static saveMandate(slug, body, token) {
-    return axiosInstance.put(`${V(slug)}/mandate`, body, { headers: { Authorization: `Bearer ${token}` } });
+  /** Creator wallets only. */
+  static saveMandate(slug, body) {
+    return axiosInstance.put(`${V(slug)}/mandate`, body);
   }
 
-  /** Admin only: run the AI against the mandate now. */
-  static runAi(slug, token) {
-    return axiosInstance.post(`${V(slug)}/proposals/ai`, {}, { headers: { Authorization: `Bearer ${token}` } });
+  /** Creator wallets only: run the AI against the mandate now. */
+  static runAi(slug) {
+    return axiosInstance.post(`${V(slug)}/proposals/ai`, {});
   }
 
   /** AI decision log: what it saw, answered and why. */

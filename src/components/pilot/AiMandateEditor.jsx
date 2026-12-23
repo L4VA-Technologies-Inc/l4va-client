@@ -130,12 +130,10 @@ const RuleRow = ({ rule, onChange, onRemove, assetName, assets }) => {
 };
 
 /**
- * Admin form for a new mandate version. Requests carry the admin service token,
- * which stays in this component's memory only.
+ * Form for a new mandate version, shown to creator wallets only (the API checks the wallet again).
+ * `assets` (basket vaults): the basket's assets; regime rules then edit a target weight per asset.
  */
-/** `assets` (basket vaults): the basket's assets; regime rules then edit a target weight per asset. */
 export const AiMandateEditor = ({ mandate, onSave, onRunAi, assetName = 'the asset', assets = null }) => {
-  const [token, setToken] = useState('');
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState(() => ({
     objectives: mandate?.objectives ?? `Hold ${assetName} priced by Pyth; keep enough USDCx for redeems.`,
@@ -158,7 +156,6 @@ export const AiMandateEditor = ({ mandate, onSave, onRunAi, assetName = 'the ass
   };
 
   const run = async (fn, ok) => {
-    if (!token) return toast.error('Enter the admin token');
     setBusy(true);
     try {
       const res = await fn();
@@ -173,11 +170,6 @@ export const AiMandateEditor = ({ mandate, onSave, onRunAi, assetName = 'the ass
   return (
     <div className="mt-6 rounded-xl border border-orange-500/40 bg-steel-850 p-5 text-sm">
       <h3 className="text-lg font-semibold text-white">Edit mandate (admin)</h3>
-      <label className="mt-3 flex flex-col gap-1 text-xs text-dark-100">
-        Admin token (not stored)
-        <input className={input} type="password" value={token} onChange={e => setToken(e.target.value)} />
-      </label>
-
       <label className="mt-3 flex flex-col gap-1 text-xs text-dark-100">
         Objectives
         <textarea
@@ -283,7 +275,7 @@ export const AiMandateEditor = ({ mandate, onSave, onRunAi, assetName = 'the ass
           disabled={busy}
           onClick={() =>
             run(
-              () => onSave(draft, token),
+              () => onSave(draft),
               r =>
                 r?.data?.proposal
                   ? 'Mandate change submitted to a holder vote'
@@ -299,7 +291,7 @@ export const AiMandateEditor = ({ mandate, onSave, onRunAi, assetName = 'the ass
           disabled={busy}
           onClick={() =>
             run(
-              () => onRunAi(token),
+              () => onRunAi(),
               r => `AI: ${r?.data?.outcome} – ${r?.data?.reason ?? ''}`
             )
           }

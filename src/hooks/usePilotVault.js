@@ -3,6 +3,7 @@ import { useWallet } from '@ada-anvil/weld/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 
+import { useAuth } from '@/lib/auth/auth';
 import { PilotApiProvider } from '@/services/api/pilot';
 
 export const USDCX_DECIMALS = 6;
@@ -23,6 +24,26 @@ export const fromBaseUnits = (value, decimals, digits = 2) => {
 };
 
 const errorText = err => err?.response?.data?.message || err?.message || 'Something went wrong';
+
+/** { view, create } of the signed-in wallet on the vault admin page. Only decides what is shown: the API checks again. */
+export const usePilotAdminAccess = () => {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ['catalyst-pilot', 'admin', 'access', user?.id],
+    queryFn: async () => (await PilotApiProvider.getAdminAccess()).data,
+    enabled: !!user?.id,
+    staleTime: 60000,
+    retry: 1,
+  });
+};
+
+/** Vaults created from the form, newest first; polls while one is being created. */
+export const usePilotCreates = () =>
+  useQuery({
+    queryKey: ['catalyst-pilot', 'admin', 'creates'],
+    queryFn: async () => (await PilotApiProvider.listCreates()).data,
+    refetchInterval: q => (q.state.data?.some(d => d.status === 'running') ? 5000 : false),
+  });
 
 export const usePilotVaults = () =>
   useQuery({

@@ -8,7 +8,7 @@ import { AiPriceChart } from './AiPriceChart';
 import { AiStrategyCard } from './AiStrategyCard';
 import { STATUS_HINT, STATUS_STYLE, assetInfo, describeAction, money } from './aiGovernanceFormat';
 
-import { useAiMandate, useAiRegime } from '@/hooks/usePilotVault';
+import { useAiMandate, useAiRegime, usePilotAdminAccess } from '@/hooks/usePilotVault';
 import { PilotApiProvider } from '@/services/api/pilot';
 
 const pct = (part, total) => (Number(total) > 0 ? ((Number(part) / Number(total)) * 100).toFixed(1) : '0.0');
@@ -112,7 +112,7 @@ const Proposal = ({ p, slug, assetLabel, holdsAda, assets }) => {
 
 /**
  * Vault AI governance: mandate + live rules, asset price chart with trades,
- * proposals to vote on, AI decision log; admin editor with ?admin=1.
+ * proposals to vote on, AI decision log; the strategy editor for creator wallets.
  */
 /**
  * `showProposals = false`: the regular vault page (/vaults/:id) lists and votes on the
@@ -120,7 +120,7 @@ const Proposal = ({ p, slug, assetLabel, holdsAda, assets }) => {
  */
 export const PilotGovernance = ({ vault, showProposals = true, className = 'mt-12' }) => {
   const queryClient = useQueryClient();
-  const isAdmin = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('admin') === '1';
+  const { data: access } = usePilotAdminAccess();
 
   const { data: mandate } = useAiMandate(vault.slug);
   const { data: regime } = useAiRegime(vault.slug);
@@ -209,19 +209,19 @@ export const PilotGovernance = ({ vault, showProposals = true, className = 'mt-1
 
       <AiDecisionLog decisions={decisions} />
 
-      {isAdmin && (
+      {access?.create && (
         <AiMandateEditor
           assetName={vault.assetLabel}
           assets={vault.kind === 'basket' ? vault.assets : null}
           key={mandate?.version ?? 0}
           mandate={mandate}
-          onSave={async (draft, token) => {
-            const res = await PilotApiProvider.saveMandate(vault.slug, draft, token);
+          onSave={async draft => {
+            const res = await PilotApiProvider.saveMandate(vault.slug, draft);
             await refresh();
             return res;
           }}
-          onRunAi={async token => {
-            const res = await PilotApiProvider.runAi(vault.slug, token);
+          onRunAi={async () => {
+            const res = await PilotApiProvider.runAi(vault.slug);
             await refresh();
             return res;
           }}
