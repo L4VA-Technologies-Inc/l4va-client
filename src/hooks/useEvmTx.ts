@@ -47,7 +47,7 @@ export interface AuthorizationDto {
 
 /** One signed contribute* call returned by /blockchain/evm/contribution/prepare. */
 export interface PreparedContributionCall {
-  functionName: 'contributeNative' | 'contributeERC20' | 'contributeERC721' | 'contributeERC1155';
+  functionName: 'contributeNative' | 'contributeERC20' | 'contributeERC721' | 'contributeERC1155' | 'safeTransferFrom';
   authorization: AuthorizationDto;
   signature: Hex;
   value?: string;
@@ -57,6 +57,11 @@ export interface PreparedContributionCall {
     token: Address;
     amountOrTokenId: string;
   } | null;
+  /**
+   * ERC-721 push contribution: send `token.safeTransferFrom(contributor, vault, tokenId, data)`
+   * instead of approve + contributeERC721 (ERC721-C collections block the vault as operator).
+   */
+  push?: { token: Address; tokenId: string; data: Hex } | null;
 }
 
 export const normalizeAuthorization = (auth: AuthorizationDto) => ({
@@ -126,8 +131,14 @@ export const showEvmTxError = (err: unknown, fallback: string, options?: EvmTxEr
  * True when the wallet can execute a batch of calls atomically (EIP-5792 `atomic`
  * capability). Wallets without EIP-5792 throw on getCapabilities → false.
  */
+// MetaMask runs EIP-5792 batches through its EIP-7702 smart account and relay, which do not
+// work on Robinhood Chain mainnet: the batch times out (FAILED_TIMEOUT) or gas cannot be
+// estimated, and nothing reaches the chain. Send separate transactions there instead.
+const ATOMIC_BATCH_DISABLED_CHAINS = new Set<number>([4663]);
+
 export const supportsAtomicBatch = async (account: Address | undefined, chainId: number = robinhoodChain.id) => {
   if (!account) return false;
+  if (ATOMIC_BATCH_DISABLED_CHAINS.has(chainId)) return false;
   try {
     const caps = await getCapabilities(wagmiConfig, { account, chainId });
     const status = (caps as { atomic?: { status?: string } })?.atomic?.status;

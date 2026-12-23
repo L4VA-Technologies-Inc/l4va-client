@@ -3,10 +3,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { useState } from 'react';
 import { useReadContract } from 'wagmi';
-import { erc20Abi, formatUnits } from 'viem';
 import { Copy } from 'lucide-react';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 
+import { useVaultTotalSupply } from '@/hooks/useVaultTotalSupply';
 import { Button } from '@/components/ui/button';
 import { SettingRow, SettingSection } from '@/components/vault-profile/VaultSettingsUi';
 import { TokenImage } from '@/components/shared/TokenImage';
@@ -124,17 +124,7 @@ export const VaultSettings = ({ vault }) => {
     functionName: 'vaultToken',
     query: { enabled: isRobinhoodVault && !!vault?.contractAddress },
   });
-  // Expansions mint new VT, so read the live supply instead of the creation-time value.
-  const { data: evmTotalSupply } = useReadContract({
-    address: evmVaultTokenAddress,
-    abi: erc20Abi,
-    functionName: 'totalSupply',
-    query: { enabled: isRobinhoodVault && !!evmVaultTokenAddress },
-  });
-  // Before the vault locks nothing is minted yet (on-chain supply is 0), so show the planned mint instead.
-  const isPreLock = ['draft', 'created', 'published', 'contribution', 'acquire'].includes(vault?.vaultStatus);
-  const totalSupply =
-    !isPreLock && evmTotalSupply !== undefined ? Number(formatUnits(evmTotalSupply, 18)) : vault?.ftTokenSupply;
+  const { totalSupply, isPreLock } = useVaultTotalSupply(vault, evmVaultTokenAddress);
   const canCancelVaultByOwner = isOwner && vault?.canCancelVault;
   // Burn Vault is not supported on Robinhood (EVM) vaults.
   const canBurnVault = isOwner && vault?.vaultStatus === 'failed' && !isRobinhoodVault;

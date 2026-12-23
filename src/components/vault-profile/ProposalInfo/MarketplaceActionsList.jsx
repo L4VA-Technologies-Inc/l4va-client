@@ -4,6 +4,7 @@ import { formatUnits } from 'viem';
 
 import { getTransactionUrl } from '@/utils/explorer.utils';
 import { LazyImage } from '@/components/shared/LazyImage';
+import { NftBuyFeeBreakdown, NftSaleFeeBreakdown, useNftTradeFees } from '@/components/shared/NftTradeFees';
 import { formatAdaPrice } from '@/utils/core.utils';
 import { useCurrency } from '@/hooks/useCurrency';
 import { useIndexSupportedAssets, useVaultIndex } from '@/services/api/queries';
@@ -19,6 +20,100 @@ const ActionField = ({ label, value, children, className }) => (
 const shortAddr = addr => (addr ? `${addr.slice(0, 8)}\u2026${addr.slice(-6)}` : 'N/A');
 
 const ZERO_ADDR = '0x0000000000000000000000000000000000000000';
+
+const fmtEthWei = wei => {
+  if (!wei) return 'N/A';
+  try {
+    return `${Number(formatUnits(BigInt(wei), 18)).toLocaleString(undefined, { maximumFractionDigits: 5 })} ETH`;
+  } catch {
+    return 'N/A';
+  }
+};
+
+/** NFT_LIST / NFT_UNLIST: fixed-price OpenSea listing by the vault. */
+const EvmNftListingFields = ({ action, tradeFeeBps }) => {
+  const isList = action.exec === 'NFT_LIST';
+  const days = action.durationSec ? Math.round(action.durationSec / 86400) : null;
+  return (
+    <>
+      <ActionField label="Market" value="OpenSea (Seaport listing)" />
+      <ActionField label="Type" value={isList ? 'List NFT at a fixed price' : 'Withdraw NFT listing'} />
+      <ActionField label="NFT" value={`${shortAddr(action.nftContract)} #${action.tokenId ?? ''}`} />
+      <ActionField label={isList ? 'Price' : 'Listed at'} value={fmtEthWei(action.priceWei)} />
+      {isList && days != null && <ActionField label="Duration" value={`${days} day${days === 1 ? '' : 's'}`} />}
+      {isList && action.market && <ActionField label="Floor (at proposal)" value={fmtEthWei(action.market.floorWei)} />}
+      {isList && (
+        <NftSaleFeeBreakdown
+          priceWei={action.priceWei}
+          sellerGrossWei={action.sellerGrossWei}
+          marketplaceFeeWei={
+            action.priceWei
+              ? ((BigInt(action.priceWei) * BigInt(action.marketplaceFeeBps ?? 0)) / 10000n).toString()
+              : null
+          }
+          royaltyFeeWei={
+            action.priceWei ? ((BigInt(action.priceWei) * BigInt(action.royaltyBps ?? 0)) / 10000n).toString() : null
+          }
+          tradeFeeBps={tradeFeeBps}
+        />
+      )}
+    </>
+  );
+};
+
+/** Robinhood NFT marketplace action (Seaport): sell at a buyer's offer, or buy a listing. */
+const EvmNftActionFields = ({ action, vaultId }) => {
+  const isSell = action.exec === 'NFT_SELL_OFFER';
+  // Proposals made before fees were snapshotted carry no tradeFeeBps: show the current one.
+  const { data: fees } = useNftTradeFees(action.tradeFeeBps == null ? vaultId : null);
+  const tradeFeeBps = action.tradeFeeBps ?? fees?.tradeFeeBps;
+  const m = action.market;
+  if (action.exec === 'NFT_LIST' || action.exec === 'NFT_UNLIST') {
+    return <EvmNftListingFields action={action} tradeFeeBps={tradeFeeBps} />;
+  }
+  return (
+    <>
+      <ActionField label="Market" value="Seaport (OpenSea / L4VA offers)" />
+      <ActionField label="Type" value={isSell ? 'Sell NFT at offer' : 'Buy NFT'} />
+      <ActionField label="NFT" value={`${shortAddr(action.nftContract)} #${action.tokenId ?? ''}`} />
+      {isSell ? (
+        <>
+          <ActionField label="Offer" value={fmtEthWei(action.priceWei)} />
+        </>
+      ) : (
+        <>
+          <ActionField label="Listing price" value={fmtEthWei(action.listingPriceWei)} />
+          <ActionField label="Max price" value={fmtEthWei(action.maxPriceWei)} />
+        </>
+      )}
+      {m && (
+        <>
+          <ActionField label="Floor (at proposal)" value={fmtEthWei(m.floorWei)} />
+          <ActionField label="Best OpenSea offer (at proposal)" value={fmtEthWei(m.bestOfferWei)} />
+        </>
+      )}
+      <div>
+        {isSell ? (
+          <NftSaleFeeBreakdown
+            priceWei={action.priceWei}
+            sellerGrossWei={action.sellerGrossWei}
+            marketplaceFeeWei={action.marketplaceFeeWei}
+            royaltyFeeWei={action.royaltyFeeWei}
+            tradeFeeBps={tradeFeeBps}
+          />
+        ) : (
+          <NftBuyFeeBreakdown
+            listingPriceWei={action.listingPriceWei}
+            marketplaceFeeWei={action.marketplaceFeeWei}
+            royaltyFeeWei={action.royaltyFeeWei}
+            tradeFeeBps={tradeFeeBps}
+          />
+        )}
+      </div>
+      {action.assetStatus && <ActionField label="Status" className="uppercase" value={action.assetStatus} />}
+    </>
+  );
+};
 const formatAmount = v => {
   const n = Number(v);
   if (!Number.isFinite(n)) return v ?? 'N/A';
@@ -216,6 +311,12 @@ export const MarketplaceActionsList = ({ actions, type = 'marketplace', chainTyp
   const isDexHunterSwap = actions[0]?.market === 'DexHunter' || actions[0]?.slippage !== undefined;
   const isEvmUniswapSwap = actions[0]?.market === 'Uniswap' && actions[0]?.inputAsset;
   const isEvmClosePosition = actions[0]?.exec === 'CLOSE_POSITION';
+  const isEvmNftAction = ['NFT_SELL_OFFER', 'NFT_BUY', 'NFT_LIST', 'NFT_UNLIST'].includes(actions[0]?.exec);
+  // Asset floor/dex prices are stored in the chain's native unit: ADA (Cardano) or ETH (Robinhood).
+  const formatNativeAssetPrice = price =>
+    chainType === 'robinhood'
+      ? `${Number(price).toLocaleString(undefined, { maximumFractionDigits: 6 })} ETH`
+      : `\u20B3${formatAdaPrice(price)}`;
 
   if (isEvmUniswapSwap) return <EvmSwapTable actions={actions} vaultId={vaultId} chainType={chainType} />;
 
@@ -230,7 +331,9 @@ export const MarketplaceActionsList = ({ actions, type = 'marketplace', chainTyp
           <div key={index} className="space-y-2">
             <div className="text-sm text-gray-500">Action {index + 1}</div>
             <div className="space-y-2">
-              {isEvmUniswapSwap ? (
+              {isEvmNftAction ? (
+                <EvmNftActionFields action={action} vaultId={vaultId} />
+              ) : isEvmUniswapSwap ? (
                 <>
                   <ActionField label="Market" value="Uniswap V3 (Robinhood Chain)" />
                   <ActionField label="Type" value="Token Swap" />
@@ -372,9 +475,7 @@ export const MarketplaceActionsList = ({ actions, type = 'marketplace', chainTyp
                   {action.sellType && <ActionField label="Sell Type" value={action.sellType} />}
                   {action.method && <ActionField label="Method" value={action.method} />}
                   {action.market && <ActionField label="Market" value={action.market} />}
-                  {action.assetPrice && (
-                    <ActionField label="Price" value={`\u20B3${formatAdaPrice(action.assetPrice)}`} />
-                  )}
+                  {action.assetPrice && <ActionField label="Price" value={formatNativeAssetPrice(action.assetPrice)} />}
                   {action.assetStatus && (
                     <ActionField label="Status" className="uppercase" value={action.assetStatus} />
                   )}

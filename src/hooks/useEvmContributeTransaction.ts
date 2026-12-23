@@ -24,6 +24,21 @@ import {
   VAULT_CONTRIBUTION_ABI,
 } from '@/lib/evm/vault.abi';
 
+const ERC721_PUSH_ABI = [
+  {
+    type: 'function',
+    name: 'safeTransferFrom',
+    stateMutability: 'nonpayable',
+    inputs: [
+      { name: 'from', type: 'address' },
+      { name: 'to', type: 'address' },
+      { name: 'tokenId', type: 'uint256' },
+      { name: 'data', type: 'bytes' },
+    ],
+    outputs: [],
+  },
+] as const;
+
 // Mirror of Solidity AssetKind enum.
 const AssetKind = { Native: 0, ERC20: 1, ERC721: 2, ERC1155: 3 };
 
@@ -34,6 +49,7 @@ export interface SelectedEvmAsset {
   name?: string;
   displayName?: string;
   priceAda?: number;
+  priceEth?: number;
   priceUsd?: number;
   valueAda?: number;
   valueUsd?: number;
@@ -151,6 +167,7 @@ export const useEvmContributeTransaction = () => {
             displayName: nft.displayName || nft.name,
             image: nft.metadata.image,
             priceAda: nft.priceAda,
+            priceEth: nft.priceEth,
             priceUsd: nft.priceUsd,
             valueAda: nft.valueAda,
             valueUsd: nft.valueUsd,
@@ -183,11 +200,25 @@ export const useEvmContributeTransaction = () => {
           return {
             address: vaultAddress,
             abi: VAULT_CONTRIBUTION_ABI,
-            functionName: call.functionName,
+            functionName: call.functionName as Exclude<PreparedContributionCall['functionName'], 'safeTransferFrom'>,
             args: [authorization, call.signature] as const,
             value:
               Number(call.authorization.kind) === AssetKind.Native ? BigInt(call.value ?? authorization.amount) : 0n,
           };
+        };
+
+        // ERC-721 push: the owner sends the token to the vault with the signed
+        // authorization as `data`; the vault records it in onERC721Received.
+        const runContribute = (call: PreparedContributionCall, runner: CallRunner) => {
+          if (call.push) {
+            return runner({
+              address: call.push.token,
+              abi: ERC721_PUSH_ABI,
+              functionName: 'safeTransferFrom',
+              args: [contributor as Address, vaultAddress, BigInt(call.push.tokenId), call.push.data] as const,
+            });
+          }
+          return runner(contributeRequest(call));
         };
 
         // ── Step 3: ensure wallet is on the correct chain ──────────────────
@@ -203,7 +234,7 @@ export const useEvmContributeTransaction = () => {
           if (call.approval?.required) {
             await runApproval(call.approval, vaultAddress, simulate);
           } else {
-            await simulate(contributeRequest(call));
+            await runContribute(call, simulate);
           }
         }
 
@@ -236,7 +267,7 @@ export const useEvmContributeTransaction = () => {
           };
           for (const call of calls) {
             await runApproval(call.approval, vaultAddress, collect);
-            await collect(contributeRequest(call));
+            await runContribute(call, collect);
           }
           const lastContributeIndex = rawCalls.length - 1;
           // Revoking in the same batch leaves no operator approval behind at all.
@@ -255,7 +286,7 @@ export const useEvmContributeTransaction = () => {
           for (const call of calls) {
             const approvalHash = await runApproval(call.approval, vaultAddress, writeAndWait);
             if (approvalHash) childTxHashes.push(approvalHash as Hash);
-            const hash = await writeAndWait(contributeRequest(call));
+            const hash = (await runContribute(call, writeAndWait)) as Hash;
             childTxHashes.push(hash);
             primaryHash = hash;
             landedContributions += 1;

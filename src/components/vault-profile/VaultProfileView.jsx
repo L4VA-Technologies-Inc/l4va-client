@@ -9,6 +9,7 @@ import { UniswapSwapPanel } from '../swap/UniswapSwapPanel';
 
 import { HintTooltip } from '@/components/ui/HintTooltip';
 import { useCurrency } from '@/hooks/useCurrency';
+import { useVaultTotalSupply } from '@/hooks/useVaultTotalSupply';
 import { VAULT_STATUSES, VAULT_TAGS_OPTIONS } from '@/components/vaults/constants/vaults.constants';
 import PrimaryButton from '@/components/shared/PrimaryButton';
 import { Chip } from '@/components/shared/Chip';
@@ -339,6 +340,7 @@ export const VaultProfileView = ({ vault, activeTab: initialTab }) => {
     functionName: 'vaultToken',
     query: { enabled: isRobinhoodVault && !!vault?.contractAddress },
   });
+  const { totalSupply } = useVaultTotalSupply(vault, evmVaultTokenAddress);
 
   const handleTabChange = tab => setActiveTab(tab);
 
@@ -568,7 +570,7 @@ export const VaultProfileView = ({ vault, activeTab: initialTab }) => {
                 {vault.vaultTokenTicker && <span className="font-medium text-white">${vault.vaultTokenTicker}</span>}
                 {vault.ftTokenSupply ? (
                   <span>
-                    Total Supply: <span className="text-white">{formatNum(vault.ftTokenSupply)}</span>
+                    Total Supply: <span className="text-white">{formatNum(totalSupply)}</span>
                   </span>
                 ) : null}
               </div>

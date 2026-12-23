@@ -328,6 +328,43 @@ export const CreateProposalModal = ({ onClose, isOpen, vault }) => {
             market: 'Uniswap',
             assetId: '',
           }));
+          // EVM: sell a vault NFT at a buyer's offer (Seaport)
+        } else if (marketActionType === 'evm_nft_sell_offer') {
+          const o = proposalData.evmNftSellOffer;
+          proposalPayload.marketplaceActions = [
+            { exec: 'NFT_SELL_OFFER', offerId: o?.id, nftContract: o?.nft_contract, tokenId: o?.token_id },
+          ];
+          // EVM: list a vault NFT at a fixed price on OpenSea
+        } else if (marketActionType === 'evm_nft_list') {
+          const l = proposalData.evmNftList || {};
+          proposalPayload.marketplaceActions = [
+            {
+              exec: 'NFT_LIST',
+              nftContract: l.nftContract,
+              tokenId: l.tokenId,
+              priceWei: l.priceWei,
+              durationSec: l.durationSec,
+            },
+          ];
+          // EVM: withdraw an active listing
+        } else if (marketActionType === 'evm_nft_unlist') {
+          const u = proposalData.evmNftUnlist || {};
+          proposalPayload.marketplaceActions = [
+            { exec: 'NFT_UNLIST', nftContract: u.nft_contract, tokenId: u.token_id },
+          ];
+          // EVM: buy a listed NFT (Seaport / OpenSea)
+        } else if (marketActionType === 'evm_nft_buy') {
+          const b = proposalData.evmNftBuy || {};
+          proposalPayload.marketplaceActions = [
+            {
+              exec: 'NFT_BUY',
+              nftContract: b.nftContract,
+              tokenId: b.tokenId,
+              maxPriceWei: b.maxPriceWei,
+              ...(b.listingOrderHash ? { listingOrderHash: b.listingOrderHash } : {}),
+              ...(b.listingOrder ? { listingOrder: b.listingOrder } : {}),
+            },
+          ];
           // EVM: close position proposal
         } else if (marketActionType === 'evm_close_position') {
           const a = proposalData.evmClosePositionAction || {};
