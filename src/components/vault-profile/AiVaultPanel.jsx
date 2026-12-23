@@ -47,6 +47,7 @@ export const AiVaultPanel = ({ vault }) => {
       {paused && (
         <Banner tone="red">
           The vault is paused until {new Date(Number(ai.pausedUntil)).toLocaleString()} (a pause lasts at most 7 days).
+          {ai.canRedeemInKind && ' You can still redeem for all assets.'}
         </Banner>
       )}
 
@@ -57,6 +58,7 @@ export const AiVaultPanel = ({ vault }) => {
         symbol={vault.vaultTokenTicker || 'VT'}
         buyDisabled={unavailable || retired}
         redeemDisabled={unavailable}
+        inKind={ai.canRedeemInKind ? { assets: ai.assets, usdcxHeld: ai.usdcxHeld } : null}
         onConfirmed={() => queryClient.invalidateQueries({ queryKey: ['vault', vault.id] })}
       />
     </div>

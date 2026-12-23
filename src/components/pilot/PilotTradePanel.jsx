@@ -1,7 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { useWallet } from '@ada-anvil/weld/react';
-import { ExternalLink } from 'lucide-react';
+import { CheckCircle2, ExternalLink, LoaderCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
+
+import { assetInfo } from './aiGovernanceFormat';
+import { IN_KIND_MIN_VT, inKindShares } from './inKindRedeem';
 
 import { Spinner } from '@/components/Spinner';
 import {
@@ -12,7 +15,6 @@ import {
   SwapHeader,
   SwapInputRow,
   SwapSideTabs,
-  SwapSubmitButton,
   SwapTokenPill,
 } from '@/components/swap/SwapPanelUi';
 import { useCurrency } from '@/hooks/useCurrency';
@@ -85,25 +87,160 @@ const TradeForm = ({ kind, vault, onSubmit, busy, disabled }) => {
 
 const STATUS_TEXT = {
   building: 'Preparing…',
-  signing: 'Confirm in your wallet…',
+  signing: 'Sign in your wallet',
   submitting: 'Sending…',
-  confirming: 'Waiting for the network…',
+  confirming: 'Confirming on Cardano…',
 };
+
+const TX_LABEL = { buy: 'Purchase', redeem: 'Redeem', redeemInKind: 'Redeem for the assets' };
+
+const EXPIRED_TEXT = 'Not completed: the network was too slow. Your funds did not move.';
+
+const txUrl = hash =>
+  `https://${import.meta.env.VITE_CARDANO_NETWORK === 'mainnet' ? '' : 'preprod.'}cardanoscan.io/transaction/${hash}`;
+
+/** Seconds left until `at` (ms), ticking; null when there is no deadline. */
+const useSecondsLeft = at => {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!at) return undefined;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [at]);
+  return at ? Math.max(0, Math.ceil((at - now) / 1000)) : null;
+};
+
+/** Shows the whole progress of a trade, at the same size in every state. */
+const TradeButton = ({ status, signBy, disabled, children }) => {
+  const busy = status !== 'idle';
+  const left = useSecondsLeft(status === 'signing' ? signBy : null);
+  return (
+    <button
+      type="submit"
+      aria-busy={busy}
+      disabled={busy || disabled}
+      className={`flex h-11 w-full items-center justify-center gap-2 rounded-xl border px-4 text-sm font-medium transition-colors ${
+        busy
+          ? 'cursor-progress border-steel-750 bg-steel-900 text-white'
+          : 'border-transparent bg-orange-500 text-steel-950 hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50'
+      }`}
+    >
+      {busy ? (
+        <>
+          <LoaderCircle aria-hidden="true" className="size-4 shrink-0 animate-spin text-orange-400" />
+          <span>{STATUS_TEXT[status] ?? 'Working…'}</span>
+          {/* A redeem for assets has 15 minutes to sign: count down only when it is urgent. */}
+          {left !== null && left <= 60 && (
+            <span aria-hidden="true" className="text-dark-100 tabular-nums">
+              {left}s
+            </span>
+          )}
+        </>
+      ) : (
+        children
+      )}
+    </button>
+  );
+};
+
+/** One line under the button once the trade has ended. */
+const TradeResult = ({ tx }) => (
+  <div role="status" className="text-center text-xs empty:hidden">
+    {tx?.state === 'confirmed' && (
+      <span className="inline-flex flex-wrap items-center justify-center gap-1.5 text-green-400">
+        <CheckCircle2 aria-hidden="true" size={14} />
+        {TX_LABEL[tx.kind]} confirmed
+        <a
+          className="inline-flex items-center gap-1 text-dark-100 underline hover:text-white"
+          href={txUrl(tx.txHash)}
+          target="_blank"
+          rel="noreferrer"
+        >
+          View transaction <ExternalLink aria-hidden="true" size={12} />
+        </a>
+      </span>
+    )}
+    {tx?.state === 'expired' && <span className="text-yellow-200">{EXPIRED_TEXT}</span>}
+  </div>
+);
 
 const SIDES = ['buy', 'redeem'];
 
-/** One card with a Buy / Redeem switch, in the look of the Robinhood swap panel. */
-const TradeCard = ({ vault, symbol, status, buyDisabled, redeemDisabled, onBuy, onRedeem }) => {
+const AssetRow = ({ label, value }) => (
+  <div className="flex justify-between gap-2 text-sm">
+    <span className="text-dark-100">{label}</span>
+    <span className="font-medium text-white tabular-nums">{value}</span>
+  </div>
+);
+
+const RECEIVE = [
+  { id: 'usdcx', label: 'USDCx' },
+  { id: 'assets', label: 'All assets' },
+];
+
+/** Redeem only: be paid in USDCx, or with a share of every asset. */
+const ReceiveChoice = ({ value, usdcxDisabled, disabled, onChange }) => {
+  const name = useId();
+  return (
+    <fieldset className="flex items-center justify-between gap-2" disabled={disabled}>
+      <legend className="float-left text-[11px] text-dark-100">Receive</legend>
+      <div className="flex gap-1">
+        {RECEIVE.map(o => {
+          const off = o.id === 'usdcx' && usdcxDisabled;
+          return (
+            <label
+              key={o.id}
+              className="cursor-pointer rounded-full border border-steel-750 px-2.5 py-1 text-xs text-dark-100 transition-colors hover:text-white has-checked:border-orange-500 has-checked:text-orange-400 has-disabled:cursor-not-allowed has-disabled:opacity-60 has-focus-visible:outline-2 has-focus-visible:outline-orange-500"
+            >
+              <input
+                type="radio"
+                className="sr-only"
+                name={name}
+                value={o.id}
+                checked={value === o.id}
+                disabled={off}
+                onChange={() => onChange(o.id)}
+              />
+              {o.label}
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+};
+
+/**
+ * One card with a Buy / Redeem switch, in the look of the Robinhood swap panel. With `inKind` the
+ * redeem side also pays in assets; that needs no price, so it is open when `redeemDisabled` is set.
+ */
+const TradeCard = ({
+  vault,
+  symbol,
+  status,
+  tx,
+  signBy,
+  buyDisabled,
+  redeemDisabled,
+  inKind,
+  onBuy,
+  onRedeem,
+  onRedeemInKind,
+  onEdit,
+}) => {
   const { openModal } = useModalControls();
-  const isConnected = useWallet('isConnected').isConnected;
+  const isConnected = useWallet('isConnected');
   const { isAuthenticated } = useAuth();
   const { isRobinHood, updateNetwork } = useNetwork();
   const { currency, updateCurrency } = useCurrency();
   const [side, setSide] = useState('buy');
   const [value, setValue] = useState('');
+  const [receiveAs, setReceiveAs] = useState('usdcx');
   const isBuy = side === 'buy';
+  const toAssets = !isBuy && !!inKind && (redeemDisabled || receiveAs === 'assets');
   const busy = status !== 'idle';
-  const disabled = isBuy ? buyDisabled : redeemDisabled;
+  const disabled = isBuy ? buyDisabled : redeemDisabled && !toAssets;
   const amount = toBaseUnits(value, isBuy ? USDCX_DECIMALS : VT_DECIMALS);
   const invalid = value !== '' && amount === null;
   const feeRate = Number(vault.state.feeBps) / 10000;
@@ -115,7 +252,9 @@ const TradeCard = ({ vault, symbol, status, buyDisabled, redeemDisabled, onBuy, 
   const fee = gross * feeRate;
   const vtOut = isBuy && vault.navUsd > 0 ? Math.floor((gross / vault.navUsd) * supply) : 0;
   const receive = isBuy ? fromBaseUnits(vtOut, VT_DECIMALS, 4) : amountText(gross - fee);
-  const tooMuch = !isBuy && gross > vault.redeemableUsd;
+  const tooMuch = !isBuy && (toAssets ? supply > 0 && n > supply : gross > vault.redeemableUsd);
+  const tooSmall = toAssets && n > 0 && amount < IN_KIND_MIN_VT;
+  const shares = toAssets ? inKindShares(inKind, vault.state, amount) : null;
 
   // These vaults live on Cardano, while the login offers wallets of the network chosen in the header.
   const connectWallet = () => {
@@ -137,8 +276,16 @@ const TradeCard = ({ vault, symbol, status, buyDisabled, redeemDisabled, onBuy, 
       : invalid
         ? 'Check the amount'
         : tooMuch
-          ? 'Not enough USDCx in the vault'
-          : `${isBuy ? 'Buy' : 'Redeem'} ${symbol}`;
+          ? toAssets
+            ? 'More than all vault tokens'
+            : 'Not enough USDCx in the vault'
+          : tooSmall
+            ? `Smallest redeem is 1 ${symbol}`
+            : tx?.state === 'expired'
+              ? toAssets
+                ? 'Try again'
+                : 'Try again with a new price'
+              : `${isBuy ? 'Buy' : 'Redeem'} ${symbol}`;
 
   return (
     <form
@@ -150,8 +297,8 @@ const TradeCard = ({ vault, symbol, status, buyDisabled, redeemDisabled, onBuy, 
           connectWallet();
           return;
         }
-        if (!n || tooMuch) return;
-        (isBuy ? onBuy : onRedeem)(amount).then(r => r && setValue(''));
+        if (!n || tooMuch || tooSmall) return;
+        (isBuy ? onBuy : toAssets ? onRedeemInKind : onRedeem)(amount).then(r => r && setValue(''));
       }}
     >
       <SwapHeader source="Pyth · Cardano" />
@@ -163,6 +310,7 @@ const TradeCard = ({ vault, symbol, status, buyDisabled, redeemDisabled, onBuy, 
         onChange={next => {
           setSide(next);
           setValue('');
+          onEdit();
         }}
       />
 
@@ -178,35 +326,66 @@ const TradeCard = ({ vault, symbol, status, buyDisabled, redeemDisabled, onBuy, 
             inputMode="decimal"
             placeholder="0.0"
             value={value}
-            onChange={e => setValue(e.target.value)}
+            onChange={e => {
+              setValue(e.target.value);
+              onEdit();
+            }}
           />
           <SwapTokenPill>{isBuy ? 'USDCx' : symbol}</SwapTokenPill>
         </SwapInputRow>
       </SwapBox>
 
       <SwapBox>
-        <div className="text-[11px] text-dark-100">You receive (est.)</div>
-        <div className="flex items-center gap-2">
-          <output className="flex-1 truncate text-xl text-white font-medium tabular-nums min-w-0">
-            {n ? receive : '—'}
-          </output>
-          <SwapTokenPill>{isBuy ? symbol : 'USDCx'}</SwapTokenPill>
-        </div>
-        <SwapDetailRow
-          label={`Fee (${(feeRate * 100).toFixed(2)}%)`}
-          value={n ? `${amountText(fee)} USDCx${isBuy ? ' on top' : ''}` : '—'}
-        />
-        {!isBuy && <SwapDetailRow label="Available now" value={`${amountText(vault.redeemableUsd)} USDCx`} />}
+        {!isBuy && inKind ? (
+          <ReceiveChoice
+            value={toAssets ? 'assets' : 'usdcx'}
+            usdcxDisabled={redeemDisabled}
+            disabled={busy}
+            onChange={next => {
+              setReceiveAs(next);
+              onEdit();
+            }}
+          />
+        ) : (
+          <div className="text-[11px] text-dark-100">You receive (est.)</div>
+        )}
+        {toAssets ? (
+          <>
+            {(shares?.rows ?? inKind.assets.map(a => ({ id: a.id, label: assetInfo(a).symbol, text: '—' }))).map(x => (
+              <AssetRow key={x.id} label={x.label} value={x.text} />
+            ))}
+            <AssetRow label="USDCx" value={shares ? fromBaseUnits(shares.usdcx, USDCX_DECIMALS) : '—'} />
+            <SwapDetailRow label="Fee, stays in the vault" value={`${(feeRate * 100).toFixed(2)}%`} />
+            {shares?.missing.length > 0 && (
+              <p className="text-[11px] text-yellow-200">
+                Too small for a whole unit of {shares.missing.join(', ')}: you would receive none of it.
+              </p>
+            )}
+            <p className="text-[11px] text-dark-100">
+              Your share of the vault. Works without a price, even when paused.
+            </p>
+          </>
+        ) : (
+          <>
+            <div className="flex items-center gap-2">
+              <output className="flex-1 truncate text-xl text-white font-medium tabular-nums min-w-0">
+                {n ? receive : '—'}
+              </output>
+              <SwapTokenPill>{isBuy ? symbol : 'USDCx'}</SwapTokenPill>
+            </div>
+            <SwapDetailRow
+              label={`Fee (${(feeRate * 100).toFixed(2)}%)`}
+              value={n ? `${amountText(fee)} USDCx${isBuy ? ' on top' : ''}` : '—'}
+            />
+            {!isBuy && <SwapDetailRow label="Available now" value={`${amountText(vault.redeemableUsd)} USDCx`} />}
+          </>
+        )}
       </SwapBox>
 
-      <SwapSubmitButton
-        busy={busy}
-        busyText={STATUS_TEXT[status] ?? 'Working…'}
-        disabled={busy || disabled || (isConnected && (!n || tooMuch))}
-        type="submit"
-      >
+      <TradeButton status={status} signBy={signBy} disabled={disabled || (isConnected && (!n || tooMuch || tooSmall))}>
         {buttonText}
-      </SwapSubmitButton>
+      </TradeButton>
+      <TradeResult tx={tx} />
     </form>
   );
 };
@@ -215,9 +394,20 @@ const TradeCard = ({ vault, symbol, status, buyDisabled, redeemDisabled, onBuy, 
  * `slug`: pilot vault key. `vault`: { navUsd, state: { vtSupply, feeBps } } for the estimate.
  * `layout`: 'grid' (two forms, pilot page) or 'card' (one card with a switch, side panel of the
  * vault page; it also needs vault.redeemableUsd and `symbol`, the vault token ticker).
+ * `inKind`: { assets, usdcxHeld } when the vault can pay a share of every asset; not bound to
+ * `redeemDisabled`, because it works while the vault is paused or a market is closed.
  */
-export const PilotTradePanel = ({ slug, vault, buyDisabled, redeemDisabled, layout = 'grid', symbol, onConfirmed }) => {
-  const { status, tx, buy, redeem, retry } = usePilotTrade(slug);
+export const PilotTradePanel = ({
+  slug,
+  vault,
+  buyDisabled,
+  redeemDisabled,
+  layout = 'grid',
+  symbol,
+  inKind,
+  onConfirmed,
+}) => {
+  const { status, tx, signBy, clearTx, buy, redeem, redeemInKind, retry } = usePilotTrade(slug);
   const busy = status !== 'idle';
   // Clear the form only once the tx is in a block.
   const onDone = r => {
@@ -227,8 +417,6 @@ export const PilotTradePanel = ({ slug, vault, buyDisabled, redeemDisabled, layo
     }
     return null;
   };
-  const txUrl = hash =>
-    `https://${import.meta.env.VITE_CARDANO_NETWORK === 'mainnet' ? '' : 'preprod.'}cardanoscan.io/transaction/${hash}`;
 
   return (
     <>
@@ -236,11 +424,16 @@ export const PilotTradePanel = ({ slug, vault, buyDisabled, redeemDisabled, layo
         <TradeCard
           buyDisabled={buyDisabled}
           redeemDisabled={redeemDisabled}
+          signBy={signBy}
           status={status}
+          tx={tx}
+          onEdit={clearTx}
           symbol={symbol}
           vault={vault}
           onBuy={a => buy(a).then(onDone)}
+          inKind={inKind}
           onRedeem={a => redeem(a).then(onDone)}
+          onRedeemInKind={a => redeemInKind(a).then(onDone)}
         />
       ) : (
         <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
@@ -254,45 +447,40 @@ export const PilotTradePanel = ({ slug, vault, buyDisabled, redeemDisabled, layo
           />
         </div>
       )}
-      {tx && (
+      {tx && layout !== 'card' && (
         <div
-          className={`${layout === 'card' ? '' : 'mt-6'} flex flex-wrap items-center gap-3 rounded-xl border border-steel-750 bg-steel-850 p-4 text-sm`}
+          className={`mt-6 flex flex-wrap items-center gap-3 rounded-xl border border-steel-750 bg-steel-850 p-4 text-sm`}
         >
           {tx.state === 'pending' && (
             <>
               <Spinner />
-              <span className="text-dark-100">
-                {tx.kind === 'buy' ? 'Purchase' : 'Redeem'} submitted, waiting for a block…
-              </span>
+              <span className="text-dark-100">{TX_LABEL[tx.kind]} submitted, waiting for a block…</span>
             </>
           )}
-          {tx.state === 'confirmed' && (
-            <span className="text-green-400">{tx.kind === 'buy' ? 'Purchase' : 'Redeem'} confirmed.</span>
-          )}
+          {tx.state === 'confirmed' && <span className="text-green-400">{TX_LABEL[tx.kind]} confirmed.</span>}
           {tx.state === 'expired' && (
             <>
-              <span className="text-yellow-200">
-                The transaction expired before it reached a block (the price is only valid for a short time). Nothing
-                was charged.
-              </span>
+              <span className="text-yellow-200">{EXPIRED_TEXT}</span>
               <button
                 type="button"
                 disabled={busy}
                 onClick={retry}
                 className="rounded-lg bg-orange-500 px-3 py-1.5 font-semibold text-white hover:bg-orange-600 disabled:opacity-50"
               >
-                Try again with a new price
+                {tx.kind === 'redeemInKind' ? 'Try again' : 'Try again with a new price'}
               </button>
             </>
           )}
-          <a
-            className="inline-flex items-center gap-1 text-orange-400 hover:underline"
-            href={txUrl(tx.txHash)}
-            target="_blank"
-            rel="noreferrer"
-          >
-            View transaction <ExternalLink size={14} />
-          </a>
+          {tx.state !== 'expired' && (
+            <a
+              className="inline-flex items-center gap-1 text-orange-400 hover:underline"
+              href={txUrl(tx.txHash)}
+              target="_blank"
+              rel="noreferrer"
+            >
+              View transaction <ExternalLink size={14} />
+            </a>
+          )}
         </div>
       )}
     </>

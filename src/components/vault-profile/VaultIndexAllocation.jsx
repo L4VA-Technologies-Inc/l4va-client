@@ -95,10 +95,15 @@ const TokenCell = ({ asset, color }) => (
   </div>
 );
 
+/** Green over target, red under: the colour follows the sign. Paler until the alert bound. */
 const DriftChip = ({ driftBps }) => {
   const abs = Math.abs(driftBps);
   if (abs < DRIFT_NOTICE_BPS) return <span className="text-xs text-dark-100">on target</span>;
-  const tone = abs < DRIFT_ALERT_BPS ? 'bg-yellow-400/10 text-yellow-400' : 'bg-red-400/10 text-red-400';
+  const strong = abs >= DRIFT_ALERT_BPS;
+  const tone =
+    driftBps > 0
+      ? cn('bg-green-400/10', strong ? 'text-green-400' : 'text-green-400/70')
+      : cn('bg-red-400/10', strong ? 'text-red-400' : 'text-red-400/70');
   return (
     <span className={cn('rounded-full px-2 py-0.5 text-xs font-medium tabular-nums', tone)}>
       {driftBps > 0 ? '+' : '−'}
@@ -143,9 +148,9 @@ const SegmentDetail = ({ segment, showTargets, showNextTrade }) => {
       : drift > 0
         ? {
             text: `${formatBps(abs)} too much${showNextTrade ? ' · next rebalance sells' : ''}`,
-            cls: 'text-orange-400',
+            cls: 'text-green-400',
           }
-        : { text: `${formatBps(abs)} too little${showNextTrade ? ' · next rebalance buys' : ''}`, cls: 'text-sky-400' };
+        : { text: `${formatBps(abs)} too little${showNextTrade ? ' · next rebalance buys' : ''}`, cls: 'text-red-400' };
   return (
     <>
       <span className="h-3 w-3 flex-shrink-0 rounded-full" style={{ background: segment.color }} />

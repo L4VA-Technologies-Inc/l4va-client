@@ -91,6 +91,7 @@ function PilotVaultPage() {
           {paused && (
             <div className="mb-6 rounded-xl border border-red-600/40 bg-red-600/10 p-4 text-sm text-red-200">
               The vault is paused until {new Date(pausedUntil).toLocaleString()} (a pause lasts at most 7 days).
+              {vault.state.approver && ' You can still redeem for all assets.'}
             </div>
           )}
 
@@ -133,12 +134,18 @@ function PilotVaultPage() {
 
           {isBasket && <BasketComposition vault={vault} />}
 
-          <PilotTradePanel
-            slug={slug}
-            vault={vault}
-            buyDisabled={unavailable || retired}
-            redeemDisabled={unavailable}
-          />
+          <div className={vault.state.approver ? 'mt-8 max-w-md space-y-4' : ''}>
+            <PilotTradePanel
+              slug={slug}
+              vault={{ ...vault, redeemableUsd: Number(vault.usdcxHeld) / 10 ** USDCX_DECIMALS }}
+              buyDisabled={unavailable || retired}
+              redeemDisabled={unavailable}
+              // Vaults that also pay in assets need the card: the two-form grid has no choice of payout.
+              layout={vault.state.approver ? 'card' : 'grid'}
+              symbol="VT"
+              inKind={vault.state.approver ? { assets: vault.assets, usdcxHeld: vault.usdcxHeld } : null}
+            />
+          </div>
 
           <PilotGovernance vault={vault} />
 

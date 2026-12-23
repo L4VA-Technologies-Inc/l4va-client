@@ -73,6 +73,11 @@ export class PilotApiProvider {
     return axiosInstance.post(`${V(slug)}/redeem`, { address, amount });
   }
 
+  /** Basket vaults: burn VT for a share of every asset, no price needed. amount: VT base units as a string. */
+  static buildRedeemInKind(slug, { address, amount }) {
+    return axiosInstance.post(`${V(slug)}/redeem-in-kind`, { address, amount });
+  }
+
   /** Mandate in force (objectives, rules, limits, permitted actions) or null. */
   static getMandate(slug) {
     return axiosInstance.get(`${V(slug)}/mandate`);

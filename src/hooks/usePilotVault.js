@@ -60,6 +60,12 @@ export const useAiMandate = slug =>
 
 const POLL_MS = 6000;
 
+const BUILD = {
+  buy: PilotApiProvider.buildBuy,
+  redeem: PilotApiProvider.buildRedeem,
+  redeemInKind: PilotApiProvider.buildRedeemInKind,
+};
+
 /** The vault was spent by another tx between build and submit (API 409 or node rejection). */
 const isStale = err =>
   err?.response?.status === 409 ||
@@ -91,6 +97,8 @@ export const usePilotTrade = slug => {
   const [status, setStatus] = useState('idle');
   // { kind, amount, txHash, validToMs, state: 'pending' | 'confirmed' | 'expired' }
   const [tx, setTx] = useState(null);
+  /** While signing: when the built transaction stops being valid (ms). */
+  const [signBy, setSignBy] = useState(null);
 
   const run = useCallback(
     async (kind, amount) => {
@@ -101,7 +109,7 @@ export const usePilotTrade = slug => {
       try {
         setTx(null);
         const address = await wallet.handler.getChangeAddressBech32();
-        const build = kind === 'buy' ? PilotApiProvider.buildBuy : PilotApiProvider.buildRedeem;
+        const build = BUILD[kind];
         // The vault is one treasury UTxO: if another trade lands between build and submit,
         // the API answers 409 and we rebuild on the new state (one fresh signature, once).
         let built;
@@ -110,11 +118,12 @@ export const usePilotTrade = slug => {
           setStatus('building');
           ({ data: built } = await build(slug, { address, amount: amount.toString() }));
 
+          setSignBy(built.validToMs - 3000);
           setStatus('signing');
           const witness = await wallet.handler.signTx(built.txCbor, true);
           if (!witness) throw new Error('Signing was cancelled');
           if (Date.now() > built.validToMs - 3000) {
-            throw new Error('The price expired while signing. Nothing was charged, please try again.');
+            throw new Error('The transaction expired while signing. Nothing was charged, please try again.');
           }
 
           setStatus('submitting');
@@ -143,8 +152,6 @@ export const usePilotTrade = slug => {
           if (state === 'confirmed') {
             toast.success(kind === 'buy' ? 'Purchase confirmed' : 'Redeem confirmed');
             queryClient.invalidateQueries({ queryKey: ['catalyst-pilot', slug, 'vault'] });
-          } else {
-            toast.error('The transaction expired before it reached a block. Nothing was charged.');
           }
           return { txHash: data.txHash, quote: built.quote, state };
         }
@@ -161,8 +168,12 @@ export const usePilotTrade = slug => {
   return {
     status,
     tx,
+    signBy,
+    /** Drop the last result, e.g. when the user edits the form. */
+    clearTx: () => setTx(null),
     buy: amountUsdcx => run('buy', amountUsdcx),
     redeem: amountVt => run('redeem', amountVt),
+    redeemInKind: amountVt => run('redeemInKind', amountVt),
     retry: () => tx && run(tx.kind, tx.amount),
   };
 };
