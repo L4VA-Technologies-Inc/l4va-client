@@ -58,6 +58,12 @@ export enum ProposalType {
   INDEX_REWEIGHT = 'index_reweight',
   STOP_RECURRING_EXPANSION = 'stop_recurring_expansion',
   CANCEL_EXPANSION = 'cancel_expansion',
+  // AI vaults (Catalyst pilot)
+  AI_REBALANCE = 'ai_rebalance',
+  MANDATE_CHANGE = 'mandate_change',
+  PAUSE = 'pause',
+  UNPAUSE = 'unpause',
+  SET_FEE = 'set_fee',
 }
 
 export const ProposalTypeLabels = {
@@ -73,6 +79,11 @@ export const ProposalTypeLabels = {
   [ProposalType.INDEX_REWEIGHT]: 'Index Re-weight',
   [ProposalType.STOP_RECURRING_EXPANSION]: 'Stop Recurring Expansion',
   [ProposalType.CANCEL_EXPANSION]: 'Cancel Expansion',
+  [ProposalType.AI_REBALANCE]: 'AI Trade',
+  [ProposalType.MANDATE_CHANGE]: 'AI Mandate',
+  [ProposalType.PAUSE]: 'Pause',
+  [ProposalType.UNPAUSE]: 'Unpause',
+  [ProposalType.SET_FEE]: 'Fee Change',
 };
 
 export enum ClaimStatus {

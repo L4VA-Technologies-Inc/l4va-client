@@ -69,13 +69,14 @@ export const BasketSummary = ({ portfolio }) => {
   );
 };
 
-// Diverging drift colours: blue under target, orange over; the strong shade from the alert bound.
+// Diverging drift colours: red under target, green over, matching the sign (not good or bad).
+// The full tones are dark enough for white text on a tile.
 // Inside the no-trade band a tile is neutral; past it the colour ramps smoothly from a muted
 // to a full tone and saturates at DRIFT_ALERT_BPS. The band edge stays a visible step on purpose:
 // it is where the next rebalance starts trading.
 const DRIFT_RAMP = {
-  over: { from: [92, 45, 18], to: [234, 88, 12] },
-  under: { from: [30, 50, 90], to: [37, 99, 235] },
+  over: { from: [24, 58, 38], to: [18, 118, 55] },
+  under: { from: [78, 32, 32], to: [185, 28, 28] },
 };
 const mix = (from, to, t) => `rgb(${from.map((c, i) => Math.round(c + (to[i] - c) * t)).join(',')})`;
 const driftFill = bps => {
@@ -307,7 +308,7 @@ export const BasketTiles = ({ assets, formatValue }) => {
           <span
             className={cn(
               'justify-self-start text-xs sm:justify-self-end sm:text-right',
-              !isDrifting(sel) ? 'text-dark-100' : sel.driftBps > 0 ? 'text-orange-400' : 'text-sky-400'
+              !isDrifting(sel) ? 'text-dark-100' : sel.driftBps > 0 ? 'text-green-400' : 'text-red-400'
             )}
           >
             {!isDrifting(sel)
@@ -371,7 +372,7 @@ export const BasketDriftChart = ({ assets, formatValue }) => {
               <p
                 className={cn(
                   'text-xs',
-                  active.driftBps > 0 ? 'text-orange-400' : active.driftBps < 0 ? 'text-blue-400' : 'text-dark-100'
+                  active.driftBps > 0 ? 'text-green-400' : active.driftBps < 0 ? 'text-red-400' : 'text-dark-100'
                 )}
               >
                 {driftSign(active.driftBps)}
@@ -400,7 +401,7 @@ export const BasketDriftChart = ({ assets, formatValue }) => {
           const strong = isDrifting(a);
           const isActive = a.assetAddress === activeId;
           const dimmed = activeId && !isActive;
-          const fill = strong ? (a.driftBps > 0 ? '#FB923C' : '#60A5FA') : a.driftBps > 0 ? '#7C4A2A' : '#2F4A6B';
+          const fill = strong ? (a.driftBps > 0 ? '#4ADE80' : '#F87171') : a.driftBps > 0 ? '#28583A' : '#6B3434';
           return (
             <li key={a.assetAddress}>
               <button

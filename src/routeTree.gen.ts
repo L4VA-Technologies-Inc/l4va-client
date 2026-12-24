@@ -26,6 +26,7 @@ import { Route as VaultsIndexRouteImport } from './routes/vaults/index'
 import { Route as TokensIndexRouteImport } from './routes/tokens/index'
 import { Route as RewardsIndexRouteImport } from './routes/rewards/index'
 import { Route as ProfileIndexRouteImport } from './routes/profile/index'
+import { Route as PilotIndexRouteImport } from './routes/pilot/index'
 import { Route as VaultsIdRouteImport } from './routes/vaults/$id'
 import { Route as TokensIdRouteImport } from './routes/tokens/$id'
 import { Route as RewardsVestingRouteImport } from './routes/rewards/vesting'
@@ -34,6 +35,8 @@ import { Route as RewardsEpochsRouteImport } from './routes/rewards/epochs'
 import { Route as RewardsClaimsRouteImport } from './routes/rewards/claims'
 import { Route as ProposalsIdRouteImport } from './routes/proposals/$id'
 import { Route as ProfileIdRouteImport } from './routes/profile/$id'
+import { Route as PilotAdminRouteImport } from './routes/pilot/admin'
+import { Route as PilotVaultRouteImport } from './routes/pilot/$vault'
 import { Route as DevIndexBasketRouteImport } from './routes/dev.index-basket'
 import { Route as RewardsEpochsIndexRouteImport } from './routes/rewards/epochs/index'
 import { Route as RewardsVaultsVaultIdRouteImport } from './routes/rewards/vaults/$vaultId'
@@ -123,6 +126,11 @@ const ProfileIndexRoute = ProfileIndexRouteImport.update({
   path: '/profile/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PilotIndexRoute = PilotIndexRouteImport.update({
+  id: '/pilot/',
+  path: '/pilot/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const VaultsIdRoute = VaultsIdRouteImport.update({
   id: '/vaults/$id',
   path: '/vaults/$id',
@@ -163,6 +171,16 @@ const ProfileIdRoute = ProfileIdRouteImport.update({
   path: '/profile/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PilotAdminRoute = PilotAdminRouteImport.update({
+  id: '/pilot/admin',
+  path: '/pilot/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PilotVaultRoute = PilotVaultRouteImport.update({
+  id: '/pilot/$vault',
+  path: '/pilot/$vault',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DevIndexBasketRoute = DevIndexBasketRouteImport.update({
   id: '/dev/index-basket',
   path: '/dev/index-basket',
@@ -194,6 +212,8 @@ export interface FileRoutesByFullPath {
   '/tokens': typeof TokensRouteWithChildren
   '/verify-email': typeof VerifyEmailRoute
   '/dev/index-basket': typeof DevIndexBasketRoute
+  '/pilot/$vault': typeof PilotVaultRoute
+  '/pilot/admin': typeof PilotAdminRoute
   '/profile/$id': typeof ProfileIdRoute
   '/proposals/$id': typeof ProposalsIdRoute
   '/rewards/claims': typeof RewardsClaimsRoute
@@ -202,6 +222,7 @@ export interface FileRoutesByFullPath {
   '/rewards/vesting': typeof RewardsVestingRoute
   '/tokens/$id': typeof TokensIdRoute
   '/vaults/$id': typeof VaultsIdRoute
+  '/pilot': typeof PilotIndexRoute
   '/profile': typeof ProfileIndexRoute
   '/rewards/': typeof RewardsIndexRoute
   '/tokens/': typeof TokensIndexRoute
@@ -222,6 +243,8 @@ export interface FileRoutesByTo {
   '/terms-of-service': typeof TermsOfServiceRoute
   '/verify-email': typeof VerifyEmailRoute
   '/dev/index-basket': typeof DevIndexBasketRoute
+  '/pilot/$vault': typeof PilotVaultRoute
+  '/pilot/admin': typeof PilotAdminRoute
   '/profile/$id': typeof ProfileIdRoute
   '/proposals/$id': typeof ProposalsIdRoute
   '/rewards/claims': typeof RewardsClaimsRoute
@@ -229,6 +252,7 @@ export interface FileRoutesByTo {
   '/rewards/vesting': typeof RewardsVestingRoute
   '/tokens/$id': typeof TokensIdRoute
   '/vaults/$id': typeof VaultsIdRoute
+  '/pilot': typeof PilotIndexRoute
   '/profile': typeof ProfileIndexRoute
   '/rewards': typeof RewardsIndexRoute
   '/tokens': typeof TokensIndexRoute
@@ -252,6 +276,8 @@ export interface FileRoutesById {
   '/tokens': typeof TokensRouteWithChildren
   '/verify-email': typeof VerifyEmailRoute
   '/dev/index-basket': typeof DevIndexBasketRoute
+  '/pilot/$vault': typeof PilotVaultRoute
+  '/pilot/admin': typeof PilotAdminRoute
   '/profile/$id': typeof ProfileIdRoute
   '/proposals/$id': typeof ProposalsIdRoute
   '/rewards/claims': typeof RewardsClaimsRoute
@@ -260,6 +286,7 @@ export interface FileRoutesById {
   '/rewards/vesting': typeof RewardsVestingRoute
   '/tokens/$id': typeof TokensIdRoute
   '/vaults/$id': typeof VaultsIdRoute
+  '/pilot/': typeof PilotIndexRoute
   '/profile/': typeof ProfileIndexRoute
   '/rewards/': typeof RewardsIndexRoute
   '/tokens/': typeof TokensIndexRoute
@@ -284,6 +311,8 @@ export interface FileRouteTypes {
     | '/tokens'
     | '/verify-email'
     | '/dev/index-basket'
+    | '/pilot/$vault'
+    | '/pilot/admin'
     | '/profile/$id'
     | '/proposals/$id'
     | '/rewards/claims'
@@ -292,6 +321,7 @@ export interface FileRouteTypes {
     | '/rewards/vesting'
     | '/tokens/$id'
     | '/vaults/$id'
+    | '/pilot'
     | '/profile'
     | '/rewards/'
     | '/tokens/'
@@ -312,6 +342,8 @@ export interface FileRouteTypes {
     | '/terms-of-service'
     | '/verify-email'
     | '/dev/index-basket'
+    | '/pilot/$vault'
+    | '/pilot/admin'
     | '/profile/$id'
     | '/proposals/$id'
     | '/rewards/claims'
@@ -319,6 +351,7 @@ export interface FileRouteTypes {
     | '/rewards/vesting'
     | '/tokens/$id'
     | '/vaults/$id'
+    | '/pilot'
     | '/profile'
     | '/rewards'
     | '/tokens'
@@ -341,6 +374,8 @@ export interface FileRouteTypes {
     | '/tokens'
     | '/verify-email'
     | '/dev/index-basket'
+    | '/pilot/$vault'
+    | '/pilot/admin'
     | '/profile/$id'
     | '/proposals/$id'
     | '/rewards/claims'
@@ -349,6 +384,7 @@ export interface FileRouteTypes {
     | '/rewards/vesting'
     | '/tokens/$id'
     | '/vaults/$id'
+    | '/pilot/'
     | '/profile/'
     | '/rewards/'
     | '/tokens/'
@@ -372,9 +408,12 @@ export interface RootRouteChildren {
   TokensRoute: typeof TokensRouteWithChildren
   VerifyEmailRoute: typeof VerifyEmailRoute
   DevIndexBasketRoute: typeof DevIndexBasketRoute
+  PilotVaultRoute: typeof PilotVaultRoute
+  PilotAdminRoute: typeof PilotAdminRoute
   ProfileIdRoute: typeof ProfileIdRoute
   ProposalsIdRoute: typeof ProposalsIdRoute
   VaultsIdRoute: typeof VaultsIdRoute
+  PilotIndexRoute: typeof PilotIndexRoute
   ProfileIndexRoute: typeof ProfileIndexRoute
   VaultsIndexRoute: typeof VaultsIndexRoute
 }
@@ -500,6 +539,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProfileIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/pilot/': {
+      id: '/pilot/'
+      path: '/pilot'
+      fullPath: '/pilot'
+      preLoaderRoute: typeof PilotIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/vaults/$id': {
       id: '/vaults/$id'
       path: '/vaults/$id'
@@ -554,6 +600,20 @@ declare module '@tanstack/react-router' {
       path: '/profile/$id'
       fullPath: '/profile/$id'
       preLoaderRoute: typeof ProfileIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pilot/admin': {
+      id: '/pilot/admin'
+      path: '/pilot/admin'
+      fullPath: '/pilot/admin'
+      preLoaderRoute: typeof PilotAdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pilot/$vault': {
+      id: '/pilot/$vault'
+      path: '/pilot/$vault'
+      fullPath: '/pilot/$vault'
+      preLoaderRoute: typeof PilotVaultRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dev/index-basket': {
@@ -651,9 +711,12 @@ const rootRouteChildren: RootRouteChildren = {
   TokensRoute: TokensRouteWithChildren,
   VerifyEmailRoute: VerifyEmailRoute,
   DevIndexBasketRoute: DevIndexBasketRoute,
+  PilotVaultRoute: PilotVaultRoute,
+  PilotAdminRoute: PilotAdminRoute,
   ProfileIdRoute: ProfileIdRoute,
   ProposalsIdRoute: ProposalsIdRoute,
   VaultsIdRoute: VaultsIdRoute,
+  PilotIndexRoute: PilotIndexRoute,
   ProfileIndexRoute: ProfileIndexRoute,
   VaultsIndexRoute: VaultsIndexRoute,
 }

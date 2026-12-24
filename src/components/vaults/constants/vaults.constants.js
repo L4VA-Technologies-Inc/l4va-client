@@ -60,6 +60,8 @@ export const VAULT_STATUSES = {
   TERMINATING: 'terminating',
   BURNED: 'burned',
   FAILED: 'failed',
+  /** AI vaults: buy / redeem open continuously, no phases. */
+  LIVE: 'live',
 };
 
 /** True when acquirers get 0% of vault tokens — the acquire window is skipped. */

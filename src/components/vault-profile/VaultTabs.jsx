@@ -11,13 +11,27 @@ import { VaultChatWrapper } from '@/components/vault-profile/VaultChat';
 import { VaultActivity } from '@/components/vault-profile/VaultActivity.jsx';
 import { VaultIndexAllocation } from '@/components/vault-profile/VaultIndexAllocation';
 import { VaultLiquidityPool } from '@/components/vault-profile/VaultLiquidityPool';
-import { isIndexVault } from '@/components/vaults/index/indexVault.utils';
+import { isAiVault, isIndexVault } from '@/components/vaults/index/indexVault.utils';
+import { AiVaultGovernance } from '@/components/vault-profile/AiVaultGovernance';
+import { AiVaultSettings } from '@/components/vault-profile/AiVaultSettings';
+import { AiVaultBasket } from '@/components/vault-profile/AiVaultBasket';
 
 export const VaultTabs = ({ vault, activeTab: propActiveTab, onTabChange }) => {
   const { isAuthenticated } = useAuth();
   const router = useRouter();
 
-  const baseTabContent = {
+  // AI vaults (Catalyst pilot): composition from the engine, AI strategy + proposals and
+  // their own settings. No LP; on-chain activity comes in phase 2.
+  const aiTabContent = isAiVault(vault) && {
+    Assets: vault.aiVault ? (
+      <AiVaultBasket vault={vault.aiVault} />
+    ) : (
+      <p className="p-4 text-sm text-dark-100">Composition is not available right now.</p>
+    ),
+    Governance: <AiVaultGovernance vault={vault} />,
+  };
+
+  const baseTabContent = aiTabContent || {
     Assets: isIndexVault(vault) ? <VaultIndexAllocation vault={vault} /> : <VaultContributedAssetsList vault={vault} />,
     Token: (
       <>
@@ -32,7 +46,7 @@ export const VaultTabs = ({ vault, activeTab: propActiveTab, onTabChange }) => {
   const tabContent = {
     ...baseTabContent,
     ...(vault.isChatVisible && isAuthenticated ? { Chat: <VaultChatWrapper vault={vault} /> } : {}),
-    Settings: <VaultSettings vault={vault} />,
+    Settings: aiTabContent ? <AiVaultSettings vault={vault} /> : <VaultSettings vault={vault} />,
   };
 
   const tabs = Object.keys(tabContent);

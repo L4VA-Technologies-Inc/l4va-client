@@ -4,6 +4,8 @@ import { formatUnits } from 'viem';
 export const VAULT_ARCHETYPES = {
   STANDARD: 'standard',
   INDEX_WEIGHTED: 'index_weighted',
+  /** AI vault of the Catalyst pilot (Cardano): buy / redeem at NAV with USDCx; never created by the Create form. */
+  AI_LIQUID: 'ai_liquid',
 };
 
 export const BPS = 10000;
@@ -45,9 +47,15 @@ export const VAULT_ARCHETYPE_META = {
     shortLabel: 'Index',
     description: 'Percentage weights, actively managed by governance',
   },
+  [VAULT_ARCHETYPES.AI_LIQUID]: {
+    label: 'AI Vault',
+    shortLabel: 'AI',
+    description: 'An AI proposes trades from Pyth signals, holders can veto',
+  },
 };
 
 export const isIndexVault = vault => vault?.vaultArchetype === VAULT_ARCHETYPES.INDEX_WEIGHTED;
+export const isAiVault = vault => vault?.vaultArchetype === VAULT_ARCHETYPES.AI_LIQUID;
 
 export const emptyIndexBasket = () => ({
   targets: [],

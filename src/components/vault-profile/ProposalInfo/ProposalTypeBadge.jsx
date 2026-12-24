@@ -30,6 +30,11 @@ const DESCRIPTIONS = {
   [ProposalType.INDEX_REWEIGHT]: 'Changes the target weights of the index.',
   [ProposalType.STOP_RECURRING_EXPANSION]: 'Ends the recurring acquire expansion: no more rounds open.',
   [ProposalType.CANCEL_EXPANSION]: 'Closes the running expansion early; contributors so far still get VT.',
+  [ProposalType.AI_REBALANCE]: 'Trades one vault asset against USDCx at the Pyth price, proposed by the vault AI.',
+  [ProposalType.MANDATE_CHANGE]: 'Changes the rules the vault AI follows.',
+  [ProposalType.PAUSE]: 'Pauses buying, redeeming and trading.',
+  [ProposalType.UNPAUSE]: 'Ends a pause early.',
+  [ProposalType.SET_FEE]: 'Changes the buy / redeem fee.',
 };
 
 const ICONS = {
@@ -45,6 +50,11 @@ const ICONS = {
   [ProposalType.INDEX_REWEIGHT]: Scale,
   [ProposalType.STOP_RECURRING_EXPANSION]: PieChart,
   [ProposalType.CANCEL_EXPANSION]: TrendingUp,
+  [ProposalType.AI_REBALANCE]: Scale,
+  [ProposalType.MANDATE_CHANGE]: ListChecks,
+  [ProposalType.PAUSE]: Layers,
+  [ProposalType.UNPAUSE]: Layers,
+  [ProposalType.SET_FEE]: Coins,
 };
 
 /** `compact` renders only the icon (label in tooltip / aria-label). */
@@ -62,6 +72,7 @@ const TYPE_COLORS = {
   marketplace_action: ORANGE,
   acquire_expansion: ORANGE,
   index_reweight: ORANGE,
+  ai_rebalance: ORANGE,
 };
 const DEFAULT_COLOR = 'border-steel-700 bg-steel-850 text-gray-300';
 
