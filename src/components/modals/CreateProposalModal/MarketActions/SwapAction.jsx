@@ -57,12 +57,6 @@ const SwapAction = ({ vaultId, onDataChange, error }) => {
     // Validate that quantity is a valid combination using precomputed values
     if (!isValidCombination(qty, action.validCombinations)) return false;
 
-    // Validate custom price if not using market price
-    if (!action.useMarketPrice) {
-      const customPrice = parseFloat(action.customPriceAda);
-      if (!action.customPriceAda || isNaN(customPrice) || customPrice <= 0) return false;
-    }
-
     return true;
   };
 
@@ -93,8 +87,7 @@ const SwapAction = ({ vaultId, onDataChange, error }) => {
       // Default to full amount
       quantity: asset.quantity.toString(),
       slippage: 0.5,
-      useMarketPrice: true, // Default to market price
-      customPriceAda: '',
+      useMarketPrice: true, // Swaps always execute at the market price
       market: 'DexHunter',
       exec: 'SELL',
     };
@@ -130,34 +123,14 @@ const SwapAction = ({ vaultId, onDataChange, error }) => {
     setSwapActions(swapActions.map(action => (action.id === id ? { ...action, slippage } : action)));
   };
 
-  const handlePriceModeChange = (id, useMarketPrice) => {
-    setSwapActions(
-      swapActions.map(action => (action.id === id ? { ...action, useMarketPrice, customPriceAda: '' } : action))
-    );
-  };
-
-  const handleCustomPriceChange = (id, value) => {
-    // Only allow positive numbers
-    const cleanValue = value.replace(/[^0-9.]/g, '');
-    const parts = cleanValue.split('.');
-    const finalValue = parts.length > 2 ? parts[0] + '.' + parts.slice(1).join('') : cleanValue;
-
-    setSwapActions(swapActions.map(action => (action.id === id ? { ...action, customPriceAda: finalValue } : action)));
-  };
-
   const calculateEstimatedOutput = action => {
     if (!action.quantity) return null;
     const qty = parseFloat(action.quantity);
     if (isNaN(qty) || qty <= 0) return null;
 
-    // Use custom price if set, otherwise use current market price
-    const priceToUse = action.useMarketPrice
-      ? action.currentPriceAda
-      : parseFloat(action.customPriceAda) || action.currentPriceAda;
+    if (!action.currentPriceAda) return null;
 
-    if (!priceToUse) return null;
-
-    const output = qty * priceToUse * (1 - action.slippage / 100);
+    const output = qty * action.currentPriceAda * (1 - action.slippage / 100);
     return output.toFixed(2);
   };
 
@@ -334,53 +307,9 @@ const SwapAction = ({ vaultId, onDataChange, error }) => {
                     </div>
                   </div>
 
-                  {/* Price Mode Selection */}
-                  <div className="mt-4 pt-4 border-t border-steel-750 space-y-3">
-                    <div>
-                      <label className="block text-white/60 text-sm mb-2">Price Mode</label>
-                      <div className="flex gap-4">
-                        <label className="flex items-center gap-2 cursor-pointer">
-                          <input
-                            type="radio"
-                            checked={action.useMarketPrice}
-                            onChange={() => handlePriceModeChange(action.id, true)}
-                            className="w-4 h-4 text-orange-500 focus:ring-orange-500 focus:ring-offset-steel-900"
-                          />
-                          <span className="text-sm text-white">Market Price (at execution)</span>
-                        </label>
-                        <label className="flex items-center gap-2 cursor-pointer">
-                          <input
-                            type="radio"
-                            checked={!action.useMarketPrice}
-                            onChange={() => handlePriceModeChange(action.id, false)}
-                            className="w-4 h-4 text-orange-500 focus:ring-orange-500 focus:ring-offset-steel-900"
-                          />
-                          <span className="text-sm text-white">Custom Price</span>
-                        </label>
-                      </div>
-                    </div>
-
-                    {!action.useMarketPrice && (
-                      <div>
-                        <label className="block text-white/60 text-sm mb-2">Custom Price (₳ per token)</label>
-                        <LavaSteelInput
-                          type="text"
-                          value={action.customPriceAda}
-                          onChange={value => handleCustomPriceChange(action.id, value)}
-                          placeholder={action.currentPriceAda ? formatAdaPrice(Number(action.currentPriceAda)) : '0.00'}
-                          className="w-full"
-                        />
-                        <div className="text-xs text-white/40 mt-1">
-                          Current market: ₳
-                          {action.currentPriceAda ? formatAdaPrice(Number(action.currentPriceAda)) : 'N/A'}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
                   {/* Current Price & Estimated Output */}
                   <div className="mt-4 pt-4 border-t border-steel-750 space-y-2">
-                    {action.currentPriceAda && action.useMarketPrice && (
+                    {action.currentPriceAda > 0 && (
                       <>
                         <div className="flex justify-between items-center text-sm">
                           <span className="text-white/60">Current Price:</span>
@@ -393,14 +322,6 @@ const SwapAction = ({ vaultId, onDataChange, error }) => {
                           <span className="text-white/60">DexHunter</span>
                         </div>
                       </>
-                    )}
-                    {!action.useMarketPrice && action.customPriceAda && (
-                      <div className="flex justify-between items-center text-sm">
-                        <span className="text-white/60">Your Limit Price:</span>
-                        <span className="text-orange-400 font-medium">
-                          ₳{formatAdaPrice(parseFloat(action.customPriceAda))} per token
-                        </span>
-                      </div>
                     )}
                     {estimatedOutput && (
                       <>
