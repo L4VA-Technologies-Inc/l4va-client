@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Clock, ExternalLink, Info } from 'lucide-react';
 import { erc20Abi, formatUnits, zeroAddress } from 'viem';
 import { useAccount, useReadContract, useReadContracts } from 'wagmi';
 
-import PrimaryButton from '@/components/shared/PrimaryButton';
+import { SwapSubmitButton } from '@/components/swap/SwapPanelUi';
 import { useEvmRedeemTransaction } from '@/hooks/useEvmRedeemTransaction';
 import { VAULT_TERMINATION_ABI } from '@/lib/evm/vault.abi';
 import { robinhoodChain } from '@/lib/evm/wagmi.config';
@@ -23,7 +23,7 @@ const fmt = (raw, decimals) => {
 };
 
 /**
- * Redemption panel for a terminating EVM (Robinhood) vault.
+ * Redemption form for a terminating EVM (Robinhood) vault, shown as the "redeem" tab of the swap card.
  *
  * A TERMINATION proposal has executed: the vault holds a fixed redemption rate
  * per distributable asset. The holder burns their entire VT balance with one
@@ -101,6 +101,12 @@ export const VaultTerminationRedeem = ({ vault, vaultTokenAddress }) => {
     query: { enabled: previewContracts.length > 0 },
   });
 
+  // The balance also changes from the buy / sell tabs of the same card.
+  const canPreview = previewContracts.length > 0;
+  useEffect(() => {
+    if (canPreview) refetchPreview();
+  }, [vtBalance, canPreview, refetchPreview]);
+
   const previews = useMemo(() => {
     if (!Array.isArray(assets) || !Array.isArray(previewData)) return [];
     const out = [];
@@ -149,23 +155,16 @@ export const VaultTerminationRedeem = ({ vault, vaultTokenAddress }) => {
   if (!enabled) return null;
 
   return (
-    <div className="rounded-xl border border-amber-500/40 bg-amber-500/5 p-4">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="font-russo text-lg uppercase text-white">Redeem your share</h3>
-        {deadlineLabel && (
-          <span
-            className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-xs ${
-              deadlinePassed ? 'bg-red-500/15 text-red-300' : 'bg-amber-500/15 text-amber-200'
-            }`}
-          >
-            <Clock className="h-3 w-3" />
-            {deadlinePassed ? 'Closed' : `Until ${deadlineLabel}`}
-          </span>
-        )}
-      </div>
-      <p className="mt-1 text-sm text-steel-300">
+    <div>
+      <p className="text-sm text-steel-300">
         This vault is closing. Burn your VT to get your share of every asset in one transaction.
       </p>
+      {deadlineLabel && (
+        <p className={`mt-2 flex items-center gap-1 text-xs ${deadlinePassed ? 'text-red-300' : 'text-amber-200'}`}>
+          <Clock className="h-3 w-3 flex-shrink-0" />
+          {deadlinePassed ? `Redemption closed ${deadlineLabel}` : `Redeem until ${deadlineLabel}`}
+        </p>
+      )}
 
       <div className="mt-3 flex items-center justify-between rounded-lg bg-steel-950 px-3 py-2 text-sm">
         <span className="text-steel-300">Your VT</span>
@@ -205,8 +204,9 @@ export const VaultTerminationRedeem = ({ vault, vaultTokenAddress }) => {
       )}
 
       <div className="mt-3">
-        <PrimaryButton
-          className="w-full uppercase"
+        <SwapSubmitButton
+          busy={isProcessing}
+          busyText="Redeeming…"
           disabled={!isAuthenticated || !holder || !hasVt || isProcessing || deadlinePassed}
           onClick={async () => {
             const hash = await redeem({ vaultAddress });
@@ -216,8 +216,8 @@ export const VaultTerminationRedeem = ({ vault, vaultTokenAddress }) => {
             }
           }}
         >
-          {isProcessing ? 'Redeeming…' : hasVt ? 'Burn VT & Redeem' : 'No VT to redeem'}
-        </PrimaryButton>
+          {hasVt ? 'Burn VT & Redeem' : 'No VT to redeem'}
+        </SwapSubmitButton>
         {txHash && (
           <a
             href={getTransactionUrl(txHash, ChainType.ROBINHOOD)}

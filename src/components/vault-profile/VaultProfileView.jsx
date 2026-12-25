@@ -778,9 +778,14 @@ export const VaultProfileView = ({ vault, activeTab: initialTab }) => {
   const vaultSwapToken = activeLpTokenOut || import.meta.env.VITE_SWAP_VLRM_TOKEN_ID;
   const swapInstanceKey = `${vault?.id || 'vault'}-${vaultSwapToken}`;
 
+  // While terminating, redeem and swap share one card at the top of the left column.
+  const isRedeemable = isRobinhoodVault && vault.vaultStatus === VAULT_STATUSES.TERMINATING;
+
   const renderSwapBlock = () => {
     if (isRobinhoodVault) {
-      if (!evmVaultTokenAddress || evmLpLoading) return null;
+      // Redeeming needs neither the pool nor its status, so that card never waits for them.
+      const swapLoading = !evmVaultTokenAddress || evmLpLoading;
+      if (swapLoading && !isRedeemable) return null;
 
       const ticker = vault.vaultTokenTicker || 'VT';
       const lpReady = !evmLpMissing && evmLp?.status === 'provided';
@@ -797,12 +802,17 @@ export const VaultProfileView = ({ vault, activeTab: initialTab }) => {
                 : `${ticker} can't be swapped: there is no liquidity pool`;
 
       return (
-        <div className="bg-steel-950 rounded-xl p-4 lg:p-0 mx-auto w-full mt-4">
+        <div className={isRedeemable ? 'w-full' : 'bg-steel-950 rounded-xl p-4 lg:p-0 mx-auto w-full mt-4'}>
           <UniswapSwapPanel
             tokenAddress={evmVaultTokenAddress}
             tokenSymbol={vault.vaultTokenTicker || 'VT'}
             tokenImage={vault.vaultImage}
-            disabledReason={swapDisabledReason}
+            key={isRedeemable ? 'redeem' : 'swap'}
+            disabledReason={swapLoading ? null : swapDisabledReason}
+            loading={swapLoading}
+            redeemContent={
+              isRedeemable ? <VaultTerminationRedeem vault={vault} vaultTokenAddress={evmVaultTokenAddress} /> : null
+            }
           />
         </div>
       );
@@ -863,11 +873,7 @@ export const VaultProfileView = ({ vault, activeTab: initialTab }) => {
                 {isRobinhoodVault && <RecurringExpansionNotice vault={vault} />}
               </div>
               <div className="mb-6">{renderFailureBanner()}</div>
-              {isRobinhoodVault && vault.vaultStatus === VAULT_STATUSES.TERMINATING && (
-                <div className="mb-6">
-                  <VaultTerminationRedeem vault={vault} vaultTokenAddress={evmVaultTokenAddress} />
-                </div>
-              )}
+              {isRedeemable && <div className="mb-6">{renderSwapBlock()}</div>}
               {vault.vaultStatus !== 'locked' ? (
                 deferredReady ? (
                   <Suspense fallback={<ContributionSkeleton />}>
@@ -877,7 +883,7 @@ export const VaultProfileView = ({ vault, activeTab: initialTab }) => {
                   <ContributionSkeleton />
                 )
               ) : null}
-              {isMobileView === false && renderSwapBlock()}
+              {isMobileView === false && !isRedeemable && renderSwapBlock()}
             </>
           )}
         </div>
@@ -905,7 +911,7 @@ export const VaultProfileView = ({ vault, activeTab: initialTab }) => {
               <TabsSkeleton />
             )}
           </div>
-          {isMobileView === true && !isAiVault(vault) && renderSwapBlock()}
+          {isMobileView === true && !isAiVault(vault) && !isRedeemable && renderSwapBlock()}
         </div>
       </div>
     </>

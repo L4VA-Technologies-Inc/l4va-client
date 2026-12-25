@@ -21,7 +21,7 @@ export const SwapHeader = ({ title = 'Swap', source }) => (
 );
 
 export const SwapSideTabs = ({ sides, side, disabled, onChange }) => (
-  <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-steel-900/60 border border-steel-750">
+  <div className="grid grid-flow-col auto-cols-fr gap-1 p-1 rounded-xl bg-steel-900/60 border border-steel-750">
     {sides.map(s => (
       <button
         key={s}

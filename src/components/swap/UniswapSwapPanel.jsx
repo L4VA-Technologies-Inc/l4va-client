@@ -118,6 +118,9 @@ export function UniswapSwapPanel({
   disabledReason,
   // Token address still resolving: render the full panel (no layout jump) but keep it inert.
   loading = false,
+  // Terminating vaults: content of an extra "redeem" tab, shown first. It works without a pool,
+  // so the tabs stay usable even when swapping is locked.
+  redeemContent = null,
 }) {
   const locked = !!disabledReason || loading || !tokenAddress;
   const { openModal } = useModalControls();
@@ -131,7 +134,9 @@ export function UniswapSwapPanel({
   const { sendTransactionAsync } = useSendTransaction();
   const { signTypedDataAsync } = useSignTypedData();
 
-  const [side, setSide] = useState('buy'); // buy = ETH→token, sell = token→ETH
+  // buy = ETH→token, sell = token→ETH, redeem = `redeemContent` instead of the swap form
+  const [side, setSide] = useState(redeemContent ? 'redeem' : 'buy');
+  const isRedeem = side === 'redeem';
   const [amountIn, setAmountIn] = useState('');
   const [slippage, setSlippage] = useState(0.5);
   const [busy, setBusy] = useState(false);
@@ -181,7 +186,7 @@ export function UniswapSwapPanel({
     query: { enabled: Boolean(address) },
   });
 
-  const { data: tokenBalance } = useReadContract({
+  const { data: tokenBalance, refetch: refetchTokenBalance } = useReadContract({
     address: token,
     abi: erc20Abi,
     functionName: 'balanceOf',
@@ -346,6 +351,7 @@ export function UniswapSwapPanel({
           chainId: targetChainId,
         });
         if (receipt.status !== 'success') throw new Error('Swap transaction reverted');
+        refetchTokenBalance();
         toast.success(`Swap confirmed · ${truncateAddr(hash)}`);
         // The API verifies the swap on-chain and credits the logged-in wallet; failing to
         // record it must not surface as a failed swap.
@@ -381,6 +387,7 @@ export function UniswapSwapPanel({
     ensureChain,
     isSignedIn,
     openModal,
+    refetchTokenBalance,
     sendTransactionAsync,
     signTypedDataAsync,
     slippage,
@@ -399,13 +406,16 @@ export function UniswapSwapPanel({
   const chainMismatch = isConnected && targetChainId && chainId != null && Number(chainId) !== Number(targetChainId);
 
   return (
-    <div className={clsx(SWAP_CARD_CLASS, locked && '[&_input]:cursor-not-allowed [&_input]:opacity-50')}>
-      <SwapHeader source="Uniswap · RH" />
+    <div className={clsx(SWAP_CARD_CLASS, locked && !isRedeem && '[&_input]:cursor-not-allowed [&_input]:opacity-50')}>
+      <SwapHeader
+        title={isRedeem ? 'Redeem your share' : 'Swap'}
+        source={isRedeem ? 'Vault closing' : 'Uniswap · RH'}
+      />
 
       <SwapSideTabs
-        sides={['buy', 'sell']}
+        sides={redeemContent ? ['redeem', 'buy', 'sell'] : ['buy', 'sell']}
         side={side}
-        disabled={locked}
+        disabled={locked && !redeemContent}
         onChange={s => {
           setSide(s);
           setEthAmount('');
@@ -413,131 +423,138 @@ export function UniswapSwapPanel({
         }}
       />
 
-      <SwapBox>
-        <div className="flex items-center justify-between text-[11px] text-dark-100">
-          <span>You pay</span>
-          <button
-            type="button"
-            onClick={onMax}
-            disabled={locked}
-            className="hover:text-white transition-colors disabled:hover:text-dark-100 disabled:cursor-not-allowed"
-          >
-            Bal {balanceLabel} {side === 'buy' ? 'ETH' : tokenSymbol}
-          </button>
-        </div>
-        <SwapInputRow>
-          <input
-            type="number"
-            inputMode="decimal"
-            min="0"
-            step="any"
-            placeholder="0.0"
-            onWheel={e => e.currentTarget.blur()}
-            value={usdMode ? usdInput : amountIn}
-            disabled={locked}
-            onChange={e => (usdMode ? onUsdChange(e.target.value) : setEthAmount(e.target.value))}
-            className={SWAP_INPUT_CLASS}
-          />
-          {side === 'buy' && ethUsd > 0 ? (
-            <SwapTokenPill
-              disabled={locked}
-              title={usdMode ? 'Enter the amount in ETH' : 'Enter the amount in USD'}
-              onClick={() => setIsUsdInput(prev => !prev)}
-            >
-              {usdMode ? 'USD' : 'ETH'}
-              <ArrowLeftRight className="h-3 w-3 text-dark-100" />
-            </SwapTokenPill>
-          ) : (
-            <SwapTokenPill image={side === 'sell' ? tokenImage : undefined}>
-              {side === 'buy' ? 'ETH' : tokenSymbol}
-            </SwapTokenPill>
-          )}
-        </SwapInputRow>
-        {side === 'buy' && ethUsd > 0 && Number(amountIn) > 0 && (
-          <div className="text-[11px] text-dark-100 tabular-nums">
-            ≈ {usdMode ? `${+Number(amountIn).toFixed(6)} ETH` : `$${(Number(amountIn) * ethUsd).toFixed(2)}`}
-          </div>
-        )}
-      </SwapBox>
+      {/* Hidden rather than unmounted, so a pending redemption survives a tab switch. */}
+      {redeemContent && <div className={clsx(!isRedeem && 'hidden')}>{redeemContent}</div>}
 
-      <SwapBox>
-        <div className="text-[11px] text-dark-100">You receive (est.)</div>
-        <div className="flex items-center gap-2">
-          <div className="flex-1 text-xl text-white font-medium tabular-nums min-w-0">
-            {quoteLoading ? (
-              <div className="scale-50 origin-left">
-                <Spinner />
+      {!isRedeem && (
+        <>
+          <SwapBox>
+            <div className="flex items-center justify-between text-[11px] text-dark-100">
+              <span>You pay</span>
+              <button
+                type="button"
+                onClick={onMax}
+                disabled={locked}
+                className="hover:text-white transition-colors disabled:hover:text-dark-100 disabled:cursor-not-allowed"
+              >
+                Bal {balanceLabel} {side === 'buy' ? 'ETH' : tokenSymbol}
+              </button>
+            </div>
+            <SwapInputRow>
+              <input
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="any"
+                placeholder="0.0"
+                onWheel={e => e.currentTarget.blur()}
+                value={usdMode ? usdInput : amountIn}
+                disabled={locked}
+                onChange={e => (usdMode ? onUsdChange(e.target.value) : setEthAmount(e.target.value))}
+                className={SWAP_INPUT_CLASS}
+              />
+              {side === 'buy' && ethUsd > 0 ? (
+                <SwapTokenPill
+                  disabled={locked}
+                  title={usdMode ? 'Enter the amount in ETH' : 'Enter the amount in USD'}
+                  onClick={() => setIsUsdInput(prev => !prev)}
+                >
+                  {usdMode ? 'USD' : 'ETH'}
+                  <ArrowLeftRight className="h-3 w-3 text-dark-100" />
+                </SwapTokenPill>
+              ) : (
+                <SwapTokenPill image={side === 'sell' ? tokenImage : undefined}>
+                  {side === 'buy' ? 'ETH' : tokenSymbol}
+                </SwapTokenPill>
+              )}
+            </SwapInputRow>
+            {side === 'buy' && ethUsd > 0 && Number(amountIn) > 0 && (
+              <div className="text-[11px] text-dark-100 tabular-nums">
+                ≈ {usdMode ? `${+Number(amountIn).toFixed(6)} ETH` : `$${(Number(amountIn) * ethUsd).toFixed(2)}`}
               </div>
-            ) : (
-              formatAmount(quotePreview?.amountOut, decimalsOut)
             )}
-          </div>
-          <SwapTokenPill image={side === 'buy' ? tokenImage : undefined}>
-            {side === 'buy' ? tokenSymbol : 'ETH'}
-          </SwapTokenPill>
-        </div>
-        {quotePreview?.amountOut && !quoteLoading && (
-          <SwapDetailRow
-            label={`Minimum received (${slippage}% slippage)`}
-            value={`${formatAmount(minAmountOut(quotePreview.amountOut, slippage), decimalsOut)} ${side === 'buy' ? tokenSymbol : 'ETH'}`}
-          />
-        )}
-        {quotePreview?.routing && (
-          <div className="text-[11px] text-dark-100">
-            Route · {quotePreview.routing}
-            {feeHint ? ` · ${feeHint}` : ''}
-          </div>
-        )}
-      </SwapBox>
+          </SwapBox>
 
-      <div className="flex items-center gap-1.5 flex-wrap">
-        <span className="text-[11px] text-dark-100 mr-1">Slippage</span>
-        {SLIPPAGE_OPTIONS.map(opt => (
-          <button
-            key={opt.value}
-            type="button"
-            disabled={locked}
-            onClick={() => setSlippage(opt.value)}
-            className={clsx(
-              'px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors',
-              slippage === opt.value ? 'bg-steel-750 text-orange-400' : 'text-dark-100 hover:text-white'
+          <SwapBox>
+            <div className="text-[11px] text-dark-100">You receive (est.)</div>
+            <div className="flex items-center gap-2">
+              <div className="flex-1 text-xl text-white font-medium tabular-nums min-w-0">
+                {quoteLoading ? (
+                  <div className="scale-50 origin-left">
+                    <Spinner />
+                  </div>
+                ) : (
+                  formatAmount(quotePreview?.amountOut, decimalsOut)
+                )}
+              </div>
+              <SwapTokenPill image={side === 'buy' ? tokenImage : undefined}>
+                {side === 'buy' ? tokenSymbol : 'ETH'}
+              </SwapTokenPill>
+            </div>
+            {quotePreview?.amountOut && !quoteLoading && (
+              <SwapDetailRow
+                label={`Minimum received (${slippage}% slippage)`}
+                value={`${formatAmount(minAmountOut(quotePreview.amountOut, slippage), decimalsOut)} ${side === 'buy' ? tokenSymbol : 'ETH'}`}
+              />
             )}
+            {quotePreview?.routing && (
+              <div className="text-[11px] text-dark-100">
+                Route · {quotePreview.routing}
+                {feeHint ? ` · ${feeHint}` : ''}
+              </div>
+            )}
+          </SwapBox>
+
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-[11px] text-dark-100 mr-1">Slippage</span>
+            {SLIPPAGE_OPTIONS.map(opt => (
+              <button
+                key={opt.value}
+                type="button"
+                disabled={locked}
+                onClick={() => setSlippage(opt.value)}
+                className={clsx(
+                  'px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors',
+                  slippage === opt.value ? 'bg-steel-750 text-orange-400' : 'text-dark-100 hover:text-white'
+                )}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          {disabledReason && (
+            <p className="text-[11px] text-amber-400 rounded-lg border border-amber-400/30 bg-amber-400/5 px-3 py-2">
+              {disabledReason}
+            </p>
+          )}
+
+          {!disabledReason && chainMismatch && (
+            <p className="text-[11px] text-amber-400">
+              Wallet is on chain {chainId}. Swap targets Robinhood {targetChainId} — you will be prompted to switch.
+            </p>
+          )}
+
+          {!apiConfig?.apiConfigured && apiConfig != null && (
+            <p className="text-[11px] text-rose-400">Uniswap API key is not configured on the server.</p>
+          )}
+
+          <SwapSubmitButton
+            busy={busy || (loading && !disabledReason)}
+            busyText={busy ? 'Swapping…' : 'Loading…'}
+            disabled={locked || busy || (isSignedIn && (!amountIn || Number(amountIn) <= 0))}
+            onClick={executeSwap}
           >
-            {opt.label}
-          </button>
-        ))}
-      </div>
-
-      {disabledReason && (
-        <p className="text-[11px] text-amber-400 rounded-lg border border-amber-400/30 bg-amber-400/5 px-3 py-2">
-          {disabledReason}
-        </p>
+            {disabledReason
+              ? 'Swap unavailable'
+              : !isSignedIn
+                ? 'Connect wallet to swap'
+                : side === 'buy'
+                  ? `Buy ${tokenSymbol}`
+                  : `Sell ${tokenSymbol}`}
+          </SwapSubmitButton>
+        </>
       )}
-
-      {!disabledReason && chainMismatch && (
-        <p className="text-[11px] text-amber-400">
-          Wallet is on chain {chainId}. Swap targets Robinhood {targetChainId} — you will be prompted to switch.
-        </p>
-      )}
-
-      {!apiConfig?.apiConfigured && apiConfig != null && (
-        <p className="text-[11px] text-rose-400">Uniswap API key is not configured on the server.</p>
-      )}
-
-      <SwapSubmitButton
-        busy={busy || (loading && !disabledReason)}
-        busyText={busy ? 'Swapping…' : 'Loading…'}
-        disabled={locked || busy || (isSignedIn && (!amountIn || Number(amountIn) <= 0))}
-        onClick={executeSwap}
-      >
-        {disabledReason
-          ? 'Swap unavailable'
-          : !isSignedIn
-            ? 'Connect wallet to swap'
-            : side === 'buy'
-              ? `Buy ${tokenSymbol}`
-              : `Sell ${tokenSymbol}`}
-      </SwapSubmitButton>
     </div>
   );
 }
