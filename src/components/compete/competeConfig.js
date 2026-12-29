@@ -33,7 +33,7 @@ export const RULES = [
     items: [
       'Every vault on Robinhood Chain with a live liquidity pool is entered automatically. You do not need to sign up.',
       'Vaults created before the competition can compete too. Their performance is measured from the competition start, not from their launch.',
-      'New vaults can enter until the Day 23 cutoff, so every entry gets a full 7-day qualifying window.',
+      'New vaults can enter until performance entry closes (see the timeline), so every entry gets a full 7-day qualifying window.',
       'One creator can enter several vaults, but cannot win both Best Performing Token and Best Performing Portfolio.',
     ],
   },
