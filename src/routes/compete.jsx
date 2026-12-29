@@ -343,7 +343,9 @@ const Timeline = ({ season }) => {
       text: 'Normal L4VA fees and 1X rewards resume',
     },
     { at: end, title: 'Competition Ends', text: 'Winners announced after review' },
-  ].filter(Boolean);
+  ]
+    .filter(Boolean)
+    .sort((a, b) => a.at - b.at);
   const daysLeft = Math.max(0, Math.ceil((end.getTime() - now) / DAY));
 
   return (
@@ -391,6 +393,7 @@ const CompetePage = () => {
     retry: false,
   });
   const season = data?.season;
+  const promoActive = Boolean(season?.promoEnd) && Date.now() < new Date(season.promoEnd).getTime();
 
   return (
     <div className="container mx-auto px-4 xl:px-0 py-8 text-primary-text space-y-5">
@@ -502,28 +505,28 @@ const CompetePage = () => {
       </section>
 
       {/* Promotion */}
-      <section className="flex flex-col md:flex-row md:items-center gap-3 md:gap-8 rounded-2xl border border-orange-500/40 bg-orange-500/10 px-5 py-2.5">
-        <p className="flex items-center gap-2 font-russo text-lg">
-          <Zap className="h-5 w-5 text-orange-500" /> 4-Week Launch Special
-        </p>
-        <p>
-          <span className="font-russo text-xl text-orange-500">0%</span> L4VA protocol fees
-        </p>
-        <p>
-          <span className="font-russo text-xl text-orange-500">2X</span> L4VA rewards for creators & acquirers
-        </p>
-        {season?.promoEnd && (
+      {promoActive && (
+        <section className="flex flex-col md:flex-row md:items-center gap-3 md:gap-8 rounded-2xl border border-orange-500/40 bg-orange-500/10 px-5 py-2.5">
+          <p className="flex items-center gap-2 font-russo text-lg">
+            <Zap className="h-5 w-5 text-orange-500" /> 4-Week Launch Special
+          </p>
+          <p>
+            <span className="font-russo text-xl text-orange-500">0%</span> L4VA protocol fees
+          </p>
+          <p>
+            <span className="font-russo text-xl text-orange-500">2X</span> L4VA rewards for creators & acquirers
+          </p>
           <p className="md:ml-auto text-xs text-dark-100">Until {utcDate(new Date(season.promoEnd))}</p>
-        )}
-      </section>
+        </section>
+      )}
 
       <div className="grid gap-5 xl:grid-cols-[1fr_320px]">
         <div className="min-w-0">
           <Leaderboard data={data} isLoading={isLoading} />
           <p className="mt-3 flex items-start gap-2 text-xs text-dark-100">
             <Info className="h-4 w-4 shrink-0" />
-            L4VA protocol fees are 0% during the launch special. The 0.25% Uniswap API fee still applies to applicable
-            transactions; network gas and other third-party fees may also apply.
+            {promoActive && 'L4VA protocol fees are 0% during the launch special. '}The 0.25% Uniswap API fee still
+            applies to applicable transactions; network gas and other third-party fees may also apply.
           </p>
         </div>
         <div className="space-y-4">
