@@ -483,6 +483,33 @@ export const ProposalInfo = ({ proposalId, initialVote }) => {
       case 'stop_recurring_expansion':
         return [executionOptions];
 
+      case 'lp_migration': {
+        const cfg = proposalInfo?.metadata?.lpMigration || {};
+        const st = proposalInfo?.metadata?.lpMigrationState;
+        const short = u => (u === 'lovelace' ? 'ADA' : `${u.slice(0, 8)}…${u.slice(-6)}`);
+        const pairs = list =>
+          (list || []).map(p => `${short(p.tokenAUnit)} / ${short(p.tokenBUnit)}`).join(', ') || '—';
+        const stepLabels = {
+          extract: 'Moving tokens to the treasury',
+          remove: 'Waiting for VyFi to remove liquidity',
+          deposit: 'Waiting for Minswap to add liquidity',
+          sync: 'Updating vault assets',
+          done: 'Done',
+        };
+        const items = [
+          executionOptions,
+          cfg.vyfiRemovals?.length
+            ? { label: 'Leave VyFi pools', value: pairs(cfg.vyfiRemovals) }
+            : { label: 'Deposit into Minswap', value: pairs(cfg.minswapDeposits) },
+          { label: 'Slippage', value: `${(cfg.slippageBps ?? 100) / 100}%` },
+        ];
+        if (st) {
+          items.push({ label: 'Progress', value: stepLabels[st.step] || st.step });
+          if (st.lastError && st.step !== 'done') items.push({ label: 'Last status', value: st.lastError });
+        }
+        return items;
+      }
+
       case 'index_reweight': {
         const reweight = proposalInfo?.metadata?.indexReweight;
         return reweight

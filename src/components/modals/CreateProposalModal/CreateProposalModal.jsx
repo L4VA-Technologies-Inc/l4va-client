@@ -18,6 +18,7 @@ import Terminating from '@/components/modals/CreateProposalModal/Terminating.jsx
 import Burning from '@/components/modals/CreateProposalModal/Burning.jsx';
 import Expansion from '@/components/modals/CreateProposalModal/Expansion.jsx';
 import AcquireExpansion from '@/components/modals/CreateProposalModal/AcquireExpansion.jsx';
+import LpMigration from '@/components/modals/CreateProposalModal/LpMigration';
 import IndexReweight from '@/components/modals/CreateProposalModal/IndexReweight.jsx';
 import { isIndexVault } from '@/components/vaults/index/indexVault.utils';
 import {
@@ -42,6 +43,8 @@ import { getWalletErrorMessage, isUserRejectedError } from '@/utils/walletErrors
 import { useEvmGovernanceFee } from '@/hooks/useEvmGovernanceFee';
 import { formatDurationHuman } from '@/utils/core.utils';
 
+const LP_OPTIONS = ['lp_vyfi_exit', 'lp_minswap_deposit'];
+
 const cardanoExecutionOptions = [
   { value: 'marketplace_action', label: 'Market Actions' },
   { value: 'expansion', label: 'Vault Expansion' },
@@ -51,7 +54,8 @@ const cardanoExecutionOptions = [
   { value: 'staking', label: 'Staking - Coming Soon', disabled: true },
   { value: 'termination', label: 'Termination - Coming Soon', disabled: true },
   { value: 'burning', label: 'Burning - Coming Soon', disabled: true },
-  { value: 'add_remove_lp', label: 'Add/Remove LP - Coming Soon', disabled: true },
+  { value: 'lp_vyfi_exit', label: 'Leave VyFi Pools' },
+  { value: 'lp_minswap_deposit', label: 'Deposit into Minswap Pools' },
 ];
 
 const evmExecutionOptions = [
@@ -199,6 +203,8 @@ export const CreateProposalModal = ({ onClose, isOpen, vault }) => {
       index_reweight: fees.proposalFeeMarketplaceAction, // Same fee as market actions (backend mirrors this)
       stop_recurring_expansion: fees.proposalFeeExpansion, // Same fee as expansion (backend mirrors this)
       cancel_expansion: fees.proposalFeeExpansion, // Same fee as expansion (backend mirrors this)
+      lp_vyfi_exit: fees.proposalFeeMarketplaceAction, // Same fee as market actions (backend mirrors this)
+      lp_minswap_deposit: fees.proposalFeeMarketplaceAction,
       staking: fees.proposalFeeStaking,
       termination: fees.proposalFeeTermination,
       burning: fees.proposalFeeBurning,
@@ -264,7 +270,7 @@ export const CreateProposalModal = ({ onClose, isOpen, vault }) => {
       const proposalPayload = {
         title: proposalTitle,
         description: proposalDescription,
-        type: selectedOption,
+        type: LP_OPTIONS.includes(selectedOption) ? 'lp_migration' : selectedOption,
         startDate: proposalStartDate.toISOString(),
         duration: proposalDuration,
       };
@@ -305,6 +311,8 @@ export const CreateProposalModal = ({ onClose, isOpen, vault }) => {
         }
       } else if (selectedOption === 'index_reweight') {
         proposalPayload.indexReweight = proposalData.indexReweight;
+      } else if (LP_OPTIONS.includes(selectedOption)) {
+        proposalPayload.lpMigration = proposalData.lpMigration;
       } else if (selectedOption === 'termination') {
         proposalPayload.metadata = {
           proposalStart: proposalData.proposalStart || null,
@@ -752,6 +760,15 @@ export const CreateProposalModal = ({ onClose, isOpen, vault }) => {
             )}
             {selectedOption === 'index_reweight' && (
               <IndexReweight vault={vault} onDataChange={handleDataChange} error={error} />
+            )}
+            {LP_OPTIONS.includes(selectedOption) && (
+              <LpMigration
+                key={selectedOption}
+                mode={selectedOption === 'lp_vyfi_exit' ? 'exit' : 'deposit'}
+                vault={vault}
+                onDataChange={handleDataChange}
+                error={error}
+              />
             )}
             {selectedOption === 'cancel_expansion' && (
               <div className="p-4 bg-steel-700 rounded-lg space-y-1">

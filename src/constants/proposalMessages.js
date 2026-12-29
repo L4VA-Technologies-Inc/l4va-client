@@ -24,6 +24,7 @@ export const PROPOSAL_EXECUTION_MESSAGES = {
     index_reweight: 'The vault is adopting the new weights and trading to them...',
     stop_recurring_expansion: 'The recurring expansion is being stopped...',
     cancel_expansion: 'The expansion is being closed. Contributors so far will receive VT shortly...',
+    lp_migration: 'Liquidity is being moved from VyFi to Minswap. DEX orders can take a while to fill...',
     default: 'Proposal actions are being prepared and executed...',
   },
 
@@ -39,6 +40,7 @@ export const PROPOSAL_EXECUTION_MESSAGES = {
     index_reweight: 'The vault has adopted the new weights and completed its rebalancing trades.',
     stop_recurring_expansion: 'The recurring expansion has been stopped. No more rounds will open.',
     cancel_expansion: 'The expansion has been closed. Contributors receive VT through the usual distribution.',
+    lp_migration: 'Liquidity has been moved to Minswap. The new LP tokens are held by the vault treasury.',
     termination: {
       default: 'Vault termination has been successfully completed.',
       dao: 'Vault has been successfully terminated by governance vote.',
