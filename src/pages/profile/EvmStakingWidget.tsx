@@ -1,16 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { Check, RefreshCw } from 'lucide-react';
 import { erc20Abi, formatUnits, parseUnits } from 'viem';
 import { useAccount, useReadContract } from 'wagmi';
 
-import { LavaTabs } from '@/components/shared/LavaTabs';
-import { LavaCheckbox } from '@/components/shared/LavaCheckbox';
+import { L4vaIcon } from '@/components/shared/L4vaIcon';
 import { HoverHelp } from '@/components/shared/HoverHelp.jsx';
 import PrimaryButton from '@/components/shared/PrimaryButton';
 import SecondaryButton from '@/components/shared/SecondaryButton';
 import { Button } from '@/components/ui/button';
 import { useModalControls } from '@/lib/modals/modal.context';
 import { robinhoodChain } from '@/lib/evm/wagmi.config';
+import { cn } from '@/lib/utils';
 import { useEvmStakeTransaction } from '@/hooks/useEvmStakeTransaction';
 import { useEvmStakeConfig, useMyStakedBalance, StakedBoxItem } from '@/services/api/queries';
 import {
@@ -20,11 +20,14 @@ import {
   sumExactDecimals,
 } from '@/utils/core.utils';
 
-const TABS = ['Stake', 'Unstake'] as const;
 /** Display precision; amounts themselves are exact (parseUnits on the raw input). */
 const DISPLAY_DECIMALS = 6;
 
-type TabKey = 'stake' | 'unstake';
+/** Share of the wallet balance each shortcut fills in. */
+const AMOUNT_SHORTCUTS = [25, 50, 75, 100] as const;
+const SECONDS_PER_YEAR = 365 * 24 * 60 * 60;
+
+type TabKey = 'stake' | 'positions';
 
 const formatTokenInputValue = (raw: string) => {
   if (!raw) return '';
@@ -40,6 +43,43 @@ const safeParseUnits = (raw: string, decimals: number): bigint => {
     return 0n;
   }
 };
+
+/** Enough digits for the value to stay readable: small rewards need more of them. */
+const formatReward = (value: number) => formatNum(value, value >= 1000 ? 0 : value >= 1 ? 2 : DISPLAY_DECIMALS);
+
+/** Current time, ticking once a second while `active`. */
+const useNow = (active: boolean) => {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!active) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [active]);
+  return now;
+};
+
+type StatProps = {
+  label: string;
+  value: React.ReactNode;
+  unit?: string;
+  accent?: boolean;
+  className?: string;
+};
+
+const Stat = ({ label, value, unit, accent = false, className }: StatProps) => (
+  <div className={cn('min-w-0 px-4 py-3 sm:px-5 sm:py-4', className)}>
+    <div className="text-[13px] text-dark-100">{label}</div>
+    <div
+      className={cn(
+        'mt-1 truncate text-[20px] sm:text-[24px] font-semibold leading-tight',
+        accent ? 'text-green-400' : 'text-white'
+      )}
+    >
+      {value}
+      {unit ? <span className="ml-1.5 text-[13px] font-normal text-dark-100">{unit}</span> : null}
+    </div>
+  </div>
+);
 
 type EvmStakingWidgetProps = {
   focusOnMount?: boolean;
@@ -96,13 +136,31 @@ export const EvmStakingWidget: React.FC<EvmStakingWidgetProps> = ({ focusOnMount
     data: stakedBoxes,
     isLoading: isBoxesLoading,
     isFetching: isBoxesFetching,
+    dataUpdatedAt: boxesUpdatedAt,
     refetch: refetchBoxes,
   } = useMyStakedBalance();
 
-  const positions: StakedBoxItem[] = useMemo(
+  const openPositions: StakedBoxItem[] = useMemo(
     () => (stakedBoxes?.boxes ?? []).filter(b => !!b.positionId),
     [stakedBoxes]
   );
+
+  // Rewards accrue linearly on chain, so between refetches they are extrapolated from the last response.
+  const now = useNow(openPositions.length > 0);
+  const positions: StakedBoxItem[] = useMemo(() => {
+    const elapsedSeconds = Math.max(0, now - boxesUpdatedAt) / 1000;
+    return openPositions.map(p => {
+      const accrued = (p.stakedAmount * ((p.apy ?? 0) / 100) * elapsedSeconds) / SECONDS_PER_YEAR;
+      return {
+        ...p,
+        estimatedReward: p.estimatedReward + accrued,
+        estimatedPayout: p.estimatedPayout + accrued,
+      };
+    });
+  }, [openPositions, boxesUpdatedAt, now]);
+
+  const totalStaked = openPositions.reduce((sum, p) => sum + p.stakedAmount, 0);
+  const totalReward = positions.reduce((sum, p) => sum + p.estimatedReward, 0);
 
   useEffect(() => {
     if (!focusOnMount) return;
@@ -122,8 +180,8 @@ export const EvmStakingWidget: React.FC<EvmStakingWidgetProps> = ({ focusOnMount
 
   // Drop selections whose positions disappeared after a refetch.
   useEffect(() => {
-    setSelected(prev => prev.filter(id => positions.some(p => p.positionId === id)));
-  }, [positions]);
+    setSelected(prev => prev.filter(id => openPositions.some(p => p.positionId === id)));
+  }, [openPositions]);
 
   const amount = useMemo(() => safeParseUnits(amountRaw, decimals), [amountRaw, decimals]);
 
@@ -205,17 +263,37 @@ export const EvmStakingWidget: React.FC<EvmStakingWidgetProps> = ({ focusOnMount
     await Promise.all([refetchBalance(), refetchBoxes()]);
   };
 
+  const selectableIds = openPositions.slice(0, maxBatch).map(p => p.positionId!);
+  const allSelected = selectableIds.length > 0 && selected.length >= selectableIds.length;
+
+  const apy = token?.apy ?? 0;
+  const yearlyReward = (Number(formatUnits(amount, decimals)) * apy) / 100;
+  const projection = [
+    { label: 'Per day', value: yearlyReward / 365 },
+    { label: 'Per month', value: yearlyReward / 12 },
+    { label: 'Per year', value: yearlyReward },
+  ];
+
+  const stakeButtonLabel = isProcessing
+    ? 'Processing…'
+    : token && !token.enabled
+      ? 'New stakes are paused'
+      : amount === 0n
+        ? 'Enter an amount'
+        : `Stake ${formatNum(amountRaw, 2)} ${symbol}`;
+
   const balanceHuman = formatUnits(balance, decimals);
   const notConfigured = !isConfigLoading && (!config?.configured || !token);
 
   return (
-    <div ref={widgetRef} className="flex w-full">
-      <div className="w-full rounded-2xl border border-steel-750 bg-steel-950 shadow-[0_20px_60px_-30px_rgba(0,0,0,0.7)]">
+    <div ref={widgetRef} className="flex w-full min-w-0">
+      <div className="flex w-full min-w-0 flex-col rounded-2xl border border-steel-750 bg-steel-950 p-4 sm:p-6 shadow-[0_20px_60px_-30px_rgba(0,0,0,0.7)]">
         {/* Header */}
-        <div className="px-4 sm:px-6 pt-5 sm:pt-6 pb-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-2">
-              <div className="text-[18px] sm:text-[20px] font-semibold text-white">Staking Widget</div>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <L4vaIcon className="size-10 shrink-0" aria-hidden="true" />
+            <h2 className="text-[20px] font-semibold text-white">Stake {symbol}</h2>
+            <div className="flex items-center">
               <HoverHelp
                 hint={
                   'Each stake opens its own on-chain position.\n\n' +
@@ -239,260 +317,278 @@ export const EvmStakingWidget: React.FC<EvmStakingWidgetProps> = ({ focusOnMount
                 <RefreshCw className={isBoxesFetching || isBalanceLoading ? 'animate-spin' : ''} />
               </Button>
             </div>
-
-            <div className="self-start sm:self-auto">
-              <LavaTabs
-                tabs={TABS}
-                activeTab={tab === 'stake' ? 'Stake' : 'Unstake'}
-                onTabChange={(v: string) => setTab(v === 'Stake' ? 'stake' : 'unstake')}
-              />
-            </div>
           </div>
-        </div>
 
-        {/* Body */}
-        <div className="px-4 sm:px-6 pb-5 sm:pb-6">
-          {notConfigured ? (
-            <div className="px-1 py-6 text-[13px] text-dark-100">Staking is not available on this network yet.</div>
-          ) : tab === 'stake' ? (
-            <div className="space-y-4">
-              <div className="text-[12px] text-dark-100 leading-relaxed">
-                Each stake opens a new on-chain position. Manage withdrawals in the{' '}
-                <span className="text-white">Unstake</span> tab.
-                <br />
-                Minimum stake:{' '}
-                <span className="text-white">
-                  {formatNum(formatUnits(minStake, decimals), 2)} {symbol}
-                </span>
-                {token && !token.enabled ? <span className="ml-2 text-yellow-400">New stakes are paused.</span> : null}
-                {stakeFeeEth ? (
-                  <>
-                    <br />
-                    Staking fee: <span className="text-white">{stakeFeeEth} ETH per stake</span>
-                  </>
-                ) : null}
-              </div>
-
-              <div className="rounded-xl border border-steel-850 bg-input-bg px-4 py-4 focus-within:border-steel-600 transition">
-                <div className="mb-3 flex items-center justify-between text-[12px] text-dark-100">
-                  <div>
-                    Balance:{' '}
-                    <span className="text-white">
-                      {isBalanceLoading ? '…' : `${formatNum(balanceHuman, 3)} ${symbol}`}
-                    </span>
-                  </div>
-                  <div className="font-medium text-white tracking-wide">
-                    {symbol}
-                    {token ? (
-                      <span className="ml-2 text-green-400 font-normal">{formatNum(token.apy, 2)}% APY</span>
-                    ) : null}
-                  </div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <input
-                    inputMode="decimal"
-                    autoComplete="off"
-                    placeholder="0"
-                    value={formatTokenInputValue(amountRaw)}
-                    onChange={e => setAmountRaw(clampDecimalInput(e.target.value, decimals))}
-                    className="lava-input w-full bg-transparent text-[28px] sm:text-[32px] leading-none tracking-tight text-white placeholder:text-gray-500 outline-none border-none focus:ring-0 h-auto py-0 px-0"
-                  />
-                  <SecondaryButton size="sm" disabled={isProcessing} onClick={() => setAmountRaw(balanceHuman)}>
-                    MAX
-                  </SecondaryButton>
-                </div>
-              </div>
-
-              {stakeValidationMessage ? (
-                <div className="text-[12px] text-red-400 leading-relaxed">{stakeValidationMessage}</div>
-              ) : null}
-              <PrimaryButton disabled={!canStake} onClick={handleStake} size="lg" className="w-full">
-                Stake Tokens
-              </PrimaryButton>
-            </div>
-          ) : (
-            <div className="space-y-5">
-              <div className="flex items-end justify-between gap-3">
-                <div>
-                  <div className="text-[12px] text-dark-100">Positions</div>
-                  <div className="mt-1 text-[14px] font-medium text-white">Select positions to withdraw</div>
-                </div>
-                <div className="text-[12px] text-dark-100">
-                  Selected: <span className="text-white">{selected.length}</span>
-                </div>
-              </div>
-              {selected.length >= maxBatch ? (
-                <div className="text-[12px] text-yellow-400 leading-relaxed">
-                  You can select up to {maxBatch} positions. Deselect one to choose another.
-                </div>
-              ) : null}
-
-              <div className="max-h-[360px] sm:max-h-[320px] overflow-auto rounded-xl border border-steel-750 bg-steel-900">
-                <div className="divide-y divide-steel-750">
-                  {isBoxesLoading ? (
-                    <div className="px-5 py-8">
-                      <div className="text-[12px] text-dark-100">Loading positions…</div>
-                      <div className="mt-3 h-2 w-full rounded-full bg-steel-800 overflow-hidden">
-                        <div className="h-full w-1/3 bg-steel-600 animate-pulse" />
-                      </div>
-                    </div>
-                  ) : positions.length === 0 ? (
-                    <div className="px-5 py-10 text-center">
-                      <div className="text-[13px] font-medium text-white">No staked positions yet</div>
-                      <div className="mt-2 text-[12px] text-dark-100">
-                        Stake tokens to open your first position, then manage withdrawals here.
-                      </div>
-                    </div>
-                  ) : (
-                    positions.map(p => {
-                      const id = p.positionId!;
-                      const isSelected = selected.includes(id);
-                      const disabledByLimit = selected.length >= maxBatch && !isSelected;
-                      const stakedAtText = formatDateTimeUtil(new Date(p.stakedAt), { variant: 'compact' }) ?? '-';
-                      const onRowToggle = () => {
-                        if (!disabledByLimit) toggle(id);
-                      };
-
-                      return (
-                        <div
-                          key={id}
-                          role="button"
-                          tabIndex={disabledByLimit ? -1 : 0}
-                          aria-disabled={disabledByLimit || undefined}
-                          onClick={onRowToggle}
-                          onKeyDown={e => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault();
-                              onRowToggle();
-                            }
-                          }}
-                          className={[
-                            'w-full text-left px-4 sm:px-5 py-4 transition outline-none',
-                            disabledByLimit
-                              ? 'opacity-50 cursor-not-allowed'
-                              : 'cursor-pointer hover:bg-steel-800 focus-visible:ring-2 focus-visible:ring-white/30',
-                          ].join(' ')}
-                        >
-                          <div className="flex items-start sm:items-center justify-between gap-4">
-                            <div className="min-w-0">
-                              <div className="text-[14px] font-semibold text-white truncate">
-                                {formatNum(p.stakedAmount, DISPLAY_DECIMALS)}{' '}
-                                <span className="text-dark-100 text-[12px] font-normal">{symbol}</span>
-                                {p.apy !== undefined ? (
-                                  <span className="ml-2 text-dark-100 text-[12px] font-normal">
-                                    {formatNum(p.apy, 2)}% APY
-                                  </span>
-                                ) : null}
-                              </div>
-                              <div className="mt-1 text-[12px] text-dark-100">
-                                <div className="flex flex-col sm:flex-row sm:items-center sm:gap-2">
-                                  <div>
-                                    Reward:{' '}
-                                    <span className="text-green-400">
-                                      +{formatNum(p.estimatedReward, DISPLAY_DECIMALS)} {symbol}
-                                    </span>
-                                  </div>
-                                  <span className="hidden sm:inline text-steel-600">•</span>
-                                  <div>
-                                    Payout:{' '}
-                                    <span className="text-white">
-                                      {formatNum(p.estimatedPayout, DISPLAY_DECIMALS)} {symbol}
-                                    </span>
-                                  </div>
-                                  <span className="hidden sm:inline text-steel-600">•</span>
-                                  <div>Since {stakedAtText}</div>
-                                </div>
-                              </div>
-                            </div>
-
-                            <div
-                              className="shrink-0"
-                              onClick={e => e.stopPropagation()}
-                              onKeyDown={e => e.stopPropagation()}
-                            >
-                              <LavaCheckbox
-                                name={`position-${id}`}
-                                checked={isSelected}
-                                onChange={() => toggle(id)}
-                                label=""
-                                disabled={disabledByLimit}
-                              />
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })
+          {notConfigured ? null : (
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-steel-900 p-1">
+              {(
+                [
+                  ['stake', 'Stake'],
+                  ['positions', 'Positions'],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={tab === key}
+                  onClick={() => setTab(key)}
+                  className={cn(
+                    'flex h-9 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 text-[14px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/40',
+                    tab === key ? 'bg-steel-750 text-white' : 'text-dark-100 hover:text-white'
                   )}
-                </div>
-              </div>
-
-              {reserveShort ? (
-                <div className="rounded-xl border border-yellow-500/40 bg-yellow-500/5 px-4 sm:px-5 py-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="text-[12px] text-yellow-400 leading-relaxed">
-                      The reward pool can't cover these rewards right now, so Unstake, Harvest and Compound will fail.
-                      You can wait until it is topped up, or withdraw just your deposit now — the accrued reward is
-                      forfeited.
-                    </div>
-                    <SecondaryButton
-                      disabled={isProcessing}
-                      onClick={() => openAction('emergencyUnstake')}
-                      size="md"
-                      className="w-full sm:w-auto shrink-0"
-                    >
-                      Withdraw deposit only
-                    </SecondaryButton>
-                  </div>
-                </div>
-              ) : null}
-
-              <div className="rounded-xl border border-steel-750 bg-steel-950 px-4 sm:px-5 py-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="min-w-0">
-                    <div className="text-[12px] text-dark-100">Selected Payout</div>
-                    <div className="mt-1 text-[16px] font-semibold text-white truncate">
-                      {selectedTotals[0] ? `${formatNum(selectedTotals[0].payout, DISPLAY_DECIMALS)} ${symbol}` : '0'}
-                    </div>
-                    <div className="mt-1 text-[12px] text-dark-100 truncate">
-                      Selected Reward:{' '}
-                      <span className="text-green-400">
-                        +
-                        {selectedTotals[0] ? `${formatNum(selectedTotals[0].reward, DISPLAY_DECIMALS)} ${symbol}` : '0'}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 sm:flex sm:items-center gap-3">
-                    <SecondaryButton
-                      disabled={selected.length === 0 || isProcessing}
-                      onClick={() => openAction('harvest')}
-                      size="md"
-                      className="w-full sm:w-auto"
-                    >
-                      Harvest
-                    </SecondaryButton>
-                    <SecondaryButton
-                      disabled={selected.length === 0 || isProcessing}
-                      onClick={() => openAction('compound')}
-                      size="md"
-                      className="w-full sm:w-auto"
-                    >
-                      Compound
-                    </SecondaryButton>
-                    <PrimaryButton
-                      disabled={selected.length === 0 || isProcessing}
-                      onClick={() => openAction('unstake')}
-                      size="md"
-                      className="col-span-2 w-full sm:w-auto"
-                    >
-                      Unstake
-                    </PrimaryButton>
-                  </div>
-                </div>
-              </div>
+                >
+                  {label}
+                  {key === 'positions' && openPositions.length > 0 ? (
+                    <span className="rounded-md bg-primary/15 px-1.5 text-[12px] leading-5 text-green-400">
+                      {openPositions.length}
+                    </span>
+                  ) : null}
+                </button>
+              ))}
             </div>
           )}
         </div>
+
+        {notConfigured ? (
+          <div className="py-8 text-[14px] text-dark-100">Staking is not available on this network yet.</div>
+        ) : (
+          <>
+            {/* Summary */}
+            <div className="mt-5 grid grid-cols-[1fr_auto] divide-steel-750 rounded-xl bg-[linear-gradient(100deg,var(--color-steel-900)_35%,color-mix(in_srgb,var(--color-primary)_16%,var(--color-steel-900)))] sm:grid-cols-[1fr_1.3fr_auto] sm:divide-x">
+              <Stat label="Your stake" value={isBoxesLoading ? '…' : formatNum(totalStaked, 2)} unit={symbol} />
+              <Stat
+                label="Unclaimed rewards"
+                value={isBoxesLoading ? '…' : totalReward > 0 ? `+${totalReward.toFixed(DISPLAY_DECIMALS)}` : '0'}
+                unit={symbol}
+                accent={totalReward > 0}
+                className="order-last col-span-2 border-t sm:order-none sm:col-span-1 sm:border-t-0"
+              />
+              <Stat label="APY" value={token ? `${formatNum(apy, 2)}%` : '…'} accent />
+            </div>
+
+            {tab === 'stake' ? (
+              <div className="mt-5 flex flex-1 flex-col gap-4">
+                <div className="rounded-xl border border-steel-750 bg-steel-900 p-4 transition-colors focus-within:border-primary/60 sm:p-5">
+                  <div className="flex items-center justify-between gap-3 text-[13px] text-dark-100">
+                    <label htmlFor="evm-stake-amount">Amount to stake</label>
+                    <span className="truncate">
+                      Balance <span className="text-white">{isBalanceLoading ? '…' : formatNum(balanceHuman, 2)}</span>
+                    </span>
+                  </div>
+                  <div className="mt-2 flex items-center gap-3">
+                    <input
+                      id="evm-stake-amount"
+                      inputMode="decimal"
+                      autoComplete="off"
+                      placeholder="0"
+                      value={formatTokenInputValue(amountRaw)}
+                      onChange={e => setAmountRaw(clampDecimalInput(e.target.value, decimals))}
+                      className="lava-input h-auto w-full min-w-0 border-none bg-transparent px-0 py-1 text-[32px] font-semibold leading-none tracking-tight text-white outline-none placeholder:text-gray-500 focus:ring-0 sm:text-[40px]"
+                    />
+                    <span className="shrink-0 text-[18px] font-semibold text-white">{symbol}</span>
+                  </div>
+                  <div className="mt-4 grid grid-cols-4 gap-2">
+                    {AMOUNT_SHORTCUTS.map(percent => {
+                      const value = (balance * BigInt(percent)) / 100n;
+                      const isActive = value > 0n && value === amount;
+                      return (
+                        <button
+                          key={percent}
+                          type="button"
+                          disabled={isProcessing || balance === 0n}
+                          onClick={() => setAmountRaw(formatUnits(value, decimals))}
+                          className={cn(
+                            'h-9 cursor-pointer rounded-lg text-[13px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-50',
+                            isActive
+                              ? 'bg-primary/15 text-green-400'
+                              : 'bg-steel-850 text-white enabled:hover:bg-steel-750'
+                          )}
+                        >
+                          {percent === 100 ? 'Max' : `${percent}%`}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="px-1">
+                  <div className="text-[13px] text-dark-100">Estimated rewards</div>
+                  <dl className="mt-2 grid grid-cols-3 gap-3">
+                    {projection.map(({ label, value }) => (
+                      <div key={label} className="min-w-0">
+                        <dd
+                          className={cn(
+                            'truncate text-[16px] font-semibold sm:text-[18px]',
+                            value > 0 ? 'text-green-400' : 'text-dark-100'
+                          )}
+                        >
+                          {value > 0 ? `+${formatReward(value)}` : '0'}
+                        </dd>
+                        <dt className="text-[13px] text-dark-100">{label}</dt>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+
+                <div className="mt-auto space-y-3 pt-2">
+                  <PrimaryButton
+                    disabled={!canStake}
+                    onClick={handleStake}
+                    size="lg"
+                    className={cn('w-full', !canStake && 'bg-none! bg-steel-850! text-dark-100 disabled:opacity-100')}
+                  >
+                    {stakeValidationMessage || stakeButtonLabel}
+                  </PrimaryButton>
+                  <div className="text-center text-[13px] text-dark-100">
+                    Minimum {formatNum(formatUnits(minStake, decimals), 2)} {symbol}. No lock-up, unstake anytime.
+                    {stakeFeeEth ? ` Staking fee: ${stakeFeeEth} ETH per stake.` : ''}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-5 flex flex-1 flex-col gap-4">
+                {isBoxesLoading ? (
+                  <div className="space-y-2" aria-label="Loading positions">
+                    {[0, 1].map(i => (
+                      <div key={i} className="h-[76px] animate-pulse rounded-xl bg-steel-900" />
+                    ))}
+                  </div>
+                ) : positions.length === 0 ? (
+                  <div className="flex flex-1 flex-col items-center justify-center gap-4 py-10 text-center">
+                    <div>
+                      <div className="text-[16px] font-semibold text-white">No staked positions yet</div>
+                      <div className="mt-1 text-[14px] text-dark-100">
+                        Stake {symbol} to start earning {formatNum(apy, 2)}% APY.
+                      </div>
+                    </div>
+                    <SecondaryButton onClick={() => setTab('stake')}>Stake {symbol}</SecondaryButton>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex items-center justify-between gap-3 text-[13px]">
+                      <span className="text-dark-100">
+                        {selected.length > 0
+                          ? `${selected.length} of ${positions.length} selected`
+                          : 'Select positions to manage'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setSelected(allSelected ? [] : selectableIds)}
+                        className="cursor-pointer rounded font-medium text-green-400 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-white/40"
+                      >
+                        {allSelected ? 'Clear' : 'Select all'}
+                      </button>
+                    </div>
+                    {selected.length >= maxBatch ? (
+                      <div className="text-[13px] leading-relaxed text-yellow-400">
+                        You can select up to {maxBatch} positions. Deselect one to choose another.
+                      </div>
+                    ) : null}
+
+                    <div className="max-h-[360px] space-y-2 overflow-auto">
+                      {positions.map(p => {
+                        const id = p.positionId!;
+                        const isSelected = selected.includes(id);
+                        const disabledByLimit = selected.length >= maxBatch && !isSelected;
+                        const stakedAtText = formatDateTimeUtil(new Date(p.stakedAt), { variant: 'compact' }) ?? '-';
+
+                        return (
+                          <button
+                            key={id}
+                            type="button"
+                            role="checkbox"
+                            aria-checked={isSelected}
+                            disabled={disabledByLimit}
+                            onClick={() => toggle(id)}
+                            className={cn(
+                              'flex w-full cursor-pointer items-center gap-4 rounded-xl border px-4 py-3.5 text-left outline-none transition-colors focus-visible:border-white/50 disabled:cursor-not-allowed disabled:opacity-50',
+                              isSelected
+                                ? 'border-primary/60 bg-primary/10'
+                                : 'border-steel-750 bg-steel-900 enabled:hover:border-steel-600'
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                'flex size-5 shrink-0 items-center justify-center rounded-md border',
+                                isSelected ? 'border-primary bg-primary text-slate-950' : 'border-steel-600'
+                              )}
+                            >
+                              {isSelected ? <Check size={14} strokeWidth={3} /> : null}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-[16px] font-semibold text-white">
+                                {formatNum(p.stakedAmount, DISPLAY_DECIMALS)} {symbol}
+                              </span>
+                              <span className="block text-[13px] text-dark-100">Since {stakedAtText}</span>
+                            </span>
+                            <span className="shrink-0 text-right">
+                              <span className="block text-[16px] font-semibold text-green-400">
+                                +{formatNum(p.estimatedReward, DISPLAY_DECIMALS)}
+                              </span>
+                              <span className="block text-[13px] text-dark-100">
+                                {p.apy !== undefined ? `${formatNum(p.apy, 2)}% APY` : 'Reward'}
+                              </span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {reserveShort ? (
+                      <div className="flex flex-col justify-between gap-4 rounded-xl bg-yellow-500/10 p-4 sm:flex-row sm:items-center">
+                        <div className="text-[13px] leading-relaxed text-yellow-400">
+                          The reward pool can't cover these rewards right now, so Unstake, Harvest and Compound will
+                          fail. You can wait until it is topped up, or withdraw just your deposit now — the accrued
+                          reward is forfeited.
+                        </div>
+                        <SecondaryButton
+                          disabled={isProcessing}
+                          onClick={() => openAction('emergencyUnstake')}
+                          className="w-full shrink-0 sm:w-auto"
+                        >
+                          Withdraw deposit only
+                        </SecondaryButton>
+                      </div>
+                    ) : null}
+
+                    <div className="mt-auto flex flex-col justify-between gap-4 border-t border-steel-750 pt-4 sm:flex-row sm:items-center">
+                      <div className="min-w-0">
+                        <div className="text-[13px] text-dark-100">You receive on unstake</div>
+                        <div className="mt-0.5 truncate text-[18px] font-semibold text-white">
+                          {selectedTotals[0] ? formatNum(selectedTotals[0].payout, DISPLAY_DECIMALS) : '0'} {symbol}
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 sm:flex">
+                        <SecondaryButton
+                          disabled={selected.length === 0 || isProcessing}
+                          onClick={() => openAction('harvest')}
+                        >
+                          Harvest
+                        </SecondaryButton>
+                        <SecondaryButton
+                          disabled={selected.length === 0 || isProcessing}
+                          onClick={() => openAction('compound')}
+                        >
+                          Compound
+                        </SecondaryButton>
+                        <PrimaryButton
+                          disabled={selected.length === 0 || isProcessing}
+                          onClick={() => openAction('unstake')}
+                          className={cn(
+                            'col-span-2',
+                            selected.length === 0 && 'bg-none! bg-steel-850! text-dark-100 disabled:opacity-100'
+                          )}
+                        >
+                          Unstake
+                        </PrimaryButton>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+          </>
+        )}
       </div>
     </div>
   );
