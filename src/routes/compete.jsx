@@ -343,7 +343,9 @@ const Timeline = ({ season }) => {
       text: 'Normal L4VA fees and 1X rewards resume',
     },
     { at: end, title: 'Competition Ends', text: 'Winners announced after review' },
-  ].filter(Boolean);
+  ]
+    .filter(Boolean)
+    .sort((a, b) => a.at - b.at);
   const daysLeft = Math.max(0, Math.ceil((end.getTime() - now) / DAY));
 
   return (
