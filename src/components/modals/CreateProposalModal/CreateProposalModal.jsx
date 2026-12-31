@@ -47,7 +47,7 @@ const cardanoExecutionOptions = [
   { value: 'expansion', label: 'Vault Expansion' },
   { value: 'asset_whitelist_update', label: 'Update Asset Whitelist' },
   { value: 'acquire_expansion', label: 'Acquire Expansion' },
-  { value: 'distribution', label: 'Distribution - Coming Soon', disabled: true },
+  { value: 'distribution', label: 'Distribution' },
   { value: 'staking', label: 'Staking - Coming Soon', disabled: true },
   { value: 'termination', label: 'Termination - Coming Soon', disabled: true },
   { value: 'burning', label: 'Burning - Coming Soon', disabled: true },
